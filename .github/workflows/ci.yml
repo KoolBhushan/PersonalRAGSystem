@@ -35,6 +35,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Resolve Version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v(\d+\.\d+\.\d+)') {
+            echo "app_version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          } else {
+            echo "app_version=1.0.0" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Build Cross-Platform Desktop App (Release)
         run: dotnet build src/PersonalRAGSystem.Presentation.Desktop/PersonalRAGSystem.Presentation.Desktop.csproj --configuration Release
 
@@ -58,24 +69,39 @@ jobs:
           --self-contained true
           --output ./publish/${{ matrix.rid }}
 
-      - name: Package Archive (Windows)
+      - name: Build Windows Installer & Zip
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path ./dist | Out-Null
           Compress-Archive -Path ./publish/${{ matrix.rid }}/* -DestinationPath ./dist/${{ matrix.archive }}
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.app_version }}" "/DPublishDir=${{ github.workspace }}\publish\win-x64" "/DOutputDir=${{ github.workspace }}\dist" packaging\windows\installer.iss
 
-      - name: Package Archive (Linux / macOS)
-        if: runner.os != 'Windows'
+      - name: Build Linux .deb Installer & Tarball
+        if: runner.os == 'Linux'
         run: |
           mkdir -p ./dist
           tar -czf ./dist/${{ matrix.archive }} -C ./publish/${{ matrix.rid }} .
+          chmod +x packaging/linux/build-deb.sh
+          ./packaging/linux/build-deb.sh "${{ steps.version.outputs.app_version }}" "./publish/${{ matrix.rid }}" "./dist"
 
-      - name: Upload published artifact
+      - name: Build macOS .dmg Installer & Tarball
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p ./dist
+          tar -czf ./dist/${{ matrix.archive }} -C ./publish/${{ matrix.rid }} .
+          chmod +x packaging/macos/build-dmg.sh
+          ./packaging/macos/build-dmg.sh "${{ steps.version.outputs.app_version }}" "./publish/${{ matrix.rid }}" "./dist"
+
+      - name: Upload published artifacts
         uses: actions/upload-artifact@v4
         with:
           name: PersonalRAGSystem-${{ matrix.rid }}
-          path: ./dist/${{ matrix.archive }}
+          path: ./dist/*
           retention-days: 30
 
   release:

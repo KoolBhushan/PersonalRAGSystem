@@ -110,17 +110,19 @@ dotnet test
 
 ---
 
-## Releases & Prebuilt Binaries (`v1.0.0`)
+## Releases & Installers
 
-Prebuilt self-contained desktop archives for **Windows**, **Linux**, and **macOS** are published automatically via GitHub Actions on version tags (`v*`):
+Prebuilt self-contained **installers** and portable archives for **Windows**, **Linux**, and **macOS** are published automatically via GitHub Actions on version tags (`v*`):
 
-| Platform | Architecture | Archive |
-| :--- | :--- | :--- |
-| **Windows** | `win-x64` | `PersonalRAGSystem-win-x64.zip` |
-| **Linux** | `linux-x64` | `PersonalRAGSystem-linux-x64.tar.gz` |
-| **macOS** (Apple Silicon) | `osx-arm64` | `PersonalRAGSystem-osx-arm64.tar.gz` |
+| Platform | Architecture | Native Installer | Portable Archive |
+| :--- | :--- | :--- | :--- |
+| **Windows** | `win-x64` | `PersonalRAGSystem-win-x64-Setup.exe` | `PersonalRAGSystem-win-x64.zip` |
+| **Linux** (Debian/Ubuntu) | `linux-x64` | `PersonalRAGSystem-linux-x64.deb` | `PersonalRAGSystem-linux-x64.tar.gz` |
+| **macOS** (Apple Silicon) | `osx-arm64` | `PersonalRAGSystem-osx-arm64.dmg` | `PersonalRAGSystem-osx-arm64.tar.gz` |
 
-Download the archive for your OS from the **Releases** page, extract it, and run `PersonalRAGSystem.Presentation.Desktop` (`.exe` on Windows).
+- **Windows**: Run `PersonalRAGSystem-win-x64-Setup.exe` (no admin rights required).
+- **Linux (Ubuntu/Debian)**: `sudo apt install ./PersonalRAGSystem-linux-x64.deb` then launch **Personal RAG System** from your app menu or run `personalragsystem`.
+- **macOS**: Open `PersonalRAGSystem-osx-arm64.dmg` and drag `PersonalRAGSystem.app` into **Applications**.
 
 ---
 
