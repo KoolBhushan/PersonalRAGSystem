@@ -145,7 +145,7 @@ public sealed class MainWindowViewModelTests
         var userProvider = new FakeUserContextProvider();
         var vm = new MainWindowViewModel(
             runner,
-            new FakeFileDialogService("C:\\docs\\policy.md"),
+            new FakeFileDialogService(Path.Combine("docs", "policy.md")),
             userProvider,
             NullLogger<MainWindowViewModel>.Instance);
 
@@ -166,7 +166,7 @@ public sealed class MainWindowViewModelTests
         var runner = new FakeApplicationRunner();
         var vm = new MainWindowViewModel(
             runner,
-            new FakeFileDialogService("C:\\docs\\a.md", "C:\\docs\\b.pdf", "C:\\docs\\c.json"),
+            new FakeFileDialogService(Path.Combine("docs", "a.md"), Path.Combine("docs", "b.pdf"), Path.Combine("docs", "c.json")),
             new FakeUserContextProvider(),
             NullLogger<MainWindowViewModel>.Instance);
 

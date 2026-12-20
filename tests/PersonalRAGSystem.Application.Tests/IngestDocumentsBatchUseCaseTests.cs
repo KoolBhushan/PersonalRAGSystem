@@ -35,7 +35,7 @@ public sealed class IngestDocumentsBatchUseCaseTests
 
         var result = await batchIngest.ExecuteAsync(
             new IngestDocumentsBatchCommand(
-                ["C:\\docs\\guide1.md", "C:\\docs\\unsupported.xyz", "C:\\docs\\guide2.md"],
+                [Path.Combine("docs", "guide1.md"), Path.Combine("docs", "unsupported.xyz"), Path.Combine("docs", "guide2.md")],
                 ["Employee"]),
             CancellationToken.None);
 

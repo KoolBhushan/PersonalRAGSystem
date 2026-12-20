@@ -36,7 +36,7 @@ public sealed class AskQuestionUseCaseTests
             clock);
 
         await ingest.ExecuteAsync(
-            new IngestDocumentCommand("C:\\docs\\exec.md", ["HR", "Executive"]),
+            new IngestDocumentCommand(Path.Combine("docs", "exec.md"), ["HR", "Executive"]),
             CancellationToken.None);
 
         var ask = new AskQuestionUseCase(
@@ -103,12 +103,12 @@ public sealed class AskQuestionUseCaseTests
             new StubEmbeddingService(),
             clock);
 
-        await ingest.ExecuteAsync(new IngestDocumentCommand("C:\\docs\\vpn.md"), CancellationToken.None);
+        await ingest.ExecuteAsync(new IngestDocumentCommand(Path.Combine("docs", "vpn.md")), CancellationToken.None);
         Assert.Single(vectorStore.Records);
         Assert.Contains("PPTP", vectorStore.Records[0].Content);
 
         version = 2;
-        await ingest.ExecuteAsync(new IngestDocumentCommand("C:\\docs\\vpn.md"), CancellationToken.None);
+        await ingest.ExecuteAsync(new IngestDocumentCommand(Path.Combine("docs", "vpn.md")), CancellationToken.None);
 
         Assert.Single(vectorStore.Records);
         Assert.DoesNotContain("PPTP", vectorStore.Records[0].Content);
