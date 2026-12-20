@@ -36,4 +36,9 @@ public interface IChatCompletionService
     Task<GroundedAnswerResult> GenerateGroundedAnswerAsync(
         GroundedAnswerRequest request,
         CancellationToken cancellationToken);
+
+    Task<GroundedAnswerResult> GenerateGroundedAnswerStreamingAsync(
+        GroundedAnswerRequest request,
+        Func<string, Task> onTextDelta,
+        CancellationToken cancellationToken);
 }

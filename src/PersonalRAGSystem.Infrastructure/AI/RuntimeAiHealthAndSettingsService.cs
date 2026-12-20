@@ -9,7 +9,7 @@ namespace PersonalRAGSystem.Infrastructure.AI;
 
 /// <summary>
 /// Thread-safe runtime AI settings store and Ollama health-check service.
-/// Persists user overrides in LocalApplicationData so Ollama URL/model changes survive restarts.
+/// Persists user overrides in LocalApplicationData so Ollama URL/model/embedding changes survive restarts.
 /// </summary>
 public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsService
 {
@@ -20,6 +20,8 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
     private string _provider;
     private string _endpoint;
     private string _chatModel;
+    private string _embeddingProvider;
+    private string _embeddingModel;
 
     public RuntimeAiHealthAndSettingsService(
         IOptions<AiOptions> aiOptions,
@@ -33,6 +35,10 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
         _provider = initial.Provider;
         _endpoint = initial.Endpoint.TrimEnd('/');
         _chatModel = initial.ChatModel;
+        _embeddingProvider = string.IsNullOrWhiteSpace(initial.EmbeddingProvider)
+            ? initial.Provider
+            : initial.EmbeddingProvider;
+        _embeddingModel = initial.EmbeddingModel;
 
         if (!string.IsNullOrWhiteSpace(settingsFilePath))
         {
@@ -54,14 +60,16 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
     {
         lock (_lock)
         {
-            return new AiRuntimeSettings(_provider, _endpoint, _chatModel);
+            return new AiRuntimeSettings(_provider, _endpoint, _chatModel, _embeddingProvider, _embeddingModel);
         }
     }
 
     public async Task UpdateOllamaSettingsAsync(
         string endpoint,
         string chatModel,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? embeddingProvider = null,
+        string? embeddingModel = null)
     {
         if (string.IsNullOrWhiteSpace(endpoint) ||
             !Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri) ||
@@ -76,18 +84,28 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
         var normalizedEndpoint = uri.ToString().TrimEnd('/');
         var normalizedModel = chatModel.Trim();
 
+        string resolvedEmbedProvider;
+        string resolvedEmbedModel;
+
         lock (_lock)
         {
             _provider = "Ollama";
             _endpoint = normalizedEndpoint;
             _chatModel = normalizedModel;
+            if (!string.IsNullOrWhiteSpace(embeddingProvider))
+                _embeddingProvider = embeddingProvider.Trim();
+            if (!string.IsNullOrWhiteSpace(embeddingModel))
+                _embeddingModel = embeddingModel.Trim();
+
+            resolvedEmbedProvider = _embeddingProvider;
+            resolvedEmbedModel = _embeddingModel;
         }
 
         var dir = Path.GetDirectoryName(_settingsFilePath);
         if (!string.IsNullOrWhiteSpace(dir))
             Directory.CreateDirectory(dir);
 
-        var payload = new PersistedAiSettings("Ollama", normalizedEndpoint, normalizedModel);
+        var payload = new PersistedAiSettings("Ollama", normalizedEndpoint, normalizedModel, resolvedEmbedProvider, resolvedEmbedModel);
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
         await File.WriteAllTextAsync(_settingsFilePath, json, cancellationToken);
     }
@@ -121,13 +139,28 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
             var payload = await response.Content.ReadFromJsonAsync<OllamaTagsResponse>(timeoutCts.Token);
             var models = payload?.Models ?? [];
 
-            var isModelLoaded = models.Any(m => IsMatchingModel(m.Name, current.ChatModel));
-            return isModelLoaded
-                ? new AiHealthStatus(true, "SYSTEM OK", $"Ollama connected ({current.ChatModel}).")
-                : new AiHealthStatus(
+            var isChatLoaded = models.Any(m => IsMatchingModel(m.Name, current.ChatModel));
+            if (!isChatLoaded)
+            {
+                return new AiHealthStatus(
                     false,
                     "MODEL MISSING",
-                    $"Model '{current.ChatModel}' was not found in Ollama.");
+                    $"Chat model '{current.ChatModel}' was not found in Ollama.");
+            }
+
+            if (string.Equals(current.EmbeddingProvider, "Ollama", StringComparison.OrdinalIgnoreCase))
+            {
+                var isEmbedLoaded = models.Any(m => IsMatchingModel(m.Name, current.EmbeddingModel));
+                if (!isEmbedLoaded)
+                {
+                    return new AiHealthStatus(
+                        false,
+                        "EMBED MODEL MISSING",
+                        $"Embedding model '{current.EmbeddingModel}' was not found in Ollama. Run: ollama pull {current.EmbeddingModel}");
+                }
+            }
+
+            return new AiHealthStatus(true, "SYSTEM OK", $"Ollama connected ({current.ChatModel}).");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -177,6 +210,12 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
 
             if (!string.IsNullOrWhiteSpace(saved.ChatModel))
                 _chatModel = saved.ChatModel.Trim();
+
+            if (!string.IsNullOrWhiteSpace(saved.EmbeddingProvider))
+                _embeddingProvider = saved.EmbeddingProvider.Trim();
+
+            if (!string.IsNullOrWhiteSpace(saved.EmbeddingModel))
+                _embeddingModel = saved.EmbeddingModel.Trim();
         }
         catch
         {
@@ -184,7 +223,12 @@ public sealed class RuntimeAiHealthAndSettingsService : IAiHealthAndSettingsServ
         }
     }
 
-    private sealed record PersistedAiSettings(string? Provider, string? Endpoint, string? ChatModel);
+    private sealed record PersistedAiSettings(
+        string? Provider,
+        string? Endpoint,
+        string? ChatModel,
+        string? EmbeddingProvider,
+        string? EmbeddingModel);
 
     private sealed record OllamaTagsResponse(
         [property: JsonPropertyName("models")] OllamaModelTag[]? Models);

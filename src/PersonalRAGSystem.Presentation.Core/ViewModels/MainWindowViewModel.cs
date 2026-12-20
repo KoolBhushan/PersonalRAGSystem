@@ -18,6 +18,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IApplicationRunner _runner;
     private readonly IFileDialogService _fileDialogService;
     private readonly IUserContextProvider _userContextProvider;
+    private readonly IRoleCatalogService _roleCatalogService;
     private readonly IAiHealthAndSettingsService _aiSettingsService;
     private readonly ILogger<MainWindowViewModel> _logger;
 
@@ -76,6 +77,12 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string ollamaModelText = "qwen3.5:4b";
 
+    [ObservableProperty]
+    private bool useOllamaEmbeddings;
+
+    [ObservableProperty]
+    private string ollamaEmbeddingModelText = "nomic-embed-text";
+
     public ObservableCollection<DocumentSummaryDto> Documents { get; } = [];
     public ObservableCollection<ChatTurnViewModel> ChatHistory { get; } = [];
     public ObservableCollection<CitationDto> SelectedCitations { get; } = [];
@@ -94,18 +101,22 @@ public partial class MainWindowViewModel : ObservableObject
         IApplicationRunner runner,
         IFileDialogService fileDialogService,
         IUserContextProvider userContextProvider,
+        IRoleCatalogService roleCatalogService,
         IAiHealthAndSettingsService aiSettingsService,
         ILogger<MainWindowViewModel> logger)
     {
         _runner = runner;
         _fileDialogService = fileDialogService;
         _userContextProvider = userContextProvider;
+        _roleCatalogService = roleCatalogService;
         _aiSettingsService = aiSettingsService;
         _logger = logger;
 
         var currentSettings = _aiSettingsService.GetSettings();
         ollamaEndpointText = currentSettings.Endpoint;
         ollamaModelText = currentSettings.ChatModel;
+        useOllamaEmbeddings = string.Equals(currentSettings.EmbeddingProvider, "Ollama", StringComparison.OrdinalIgnoreCase);
+        ollamaEmbeddingModelText = currentSettings.EmbeddingModel;
 
         ApplySelectedRoleProfile(SelectedRoleProfile);
     }
@@ -120,7 +131,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void AddCustomRole()
+    private async Task AddCustomRoleAsync(CancellationToken cancellationToken)
     {
         var role = CustomRoleText.Trim();
         if (string.IsNullOrWhiteSpace(role))
@@ -133,11 +144,22 @@ public partial class MainWindowViewModel : ObservableObject
         {
             AvailableRoleProfiles.Add(role);
             existing = role;
+            await _roleCatalogService.SaveRolesAsync(AvailableRoleProfiles, cancellationToken);
         }
 
         SelectedRoleProfile = existing;
         CustomRoleText = string.Empty;
         StatusMessage = $"Active role set to: {existing}";
+    }
+
+    [RelayCommand]
+    private void ClearChat()
+    {
+        ChatHistory.Clear();
+        SelectedCitations.Clear();
+        SelectedChatTurn = null;
+        ErrorMessage = null;
+        StatusMessage = "Conversation cleared.";
     }
 
     [RelayCommand]
@@ -148,6 +170,8 @@ public partial class MainWindowViewModel : ObservableObject
             var current = _aiSettingsService.GetSettings();
             OllamaEndpointText = current.Endpoint;
             OllamaModelText = current.ChatModel;
+            UseOllamaEmbeddings = string.Equals(current.EmbeddingProvider, "Ollama", StringComparison.OrdinalIgnoreCase);
+            OllamaEmbeddingModelText = current.EmbeddingModel;
             ErrorMessage = null;
         }
 
@@ -160,10 +184,13 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             ErrorMessage = null;
+            var embedProvider = UseOllamaEmbeddings ? "Ollama" : "LocalDeterministic";
             await _aiSettingsService.UpdateOllamaSettingsAsync(
                 OllamaEndpointText,
                 OllamaModelText,
-                cancellationToken);
+                cancellationToken,
+                embedProvider,
+                OllamaEmbeddingModelText);
 
             IsSettingsOpen = false;
             await CheckSystemHealthAsync(cancellationToken);
@@ -211,6 +238,13 @@ public partial class MainWindowViewModel : ObservableObject
             IsBusy = true;
             ErrorMessage = null;
             StatusMessage = "Loading knowledge library...";
+
+            var savedRoles = await _roleCatalogService.LoadRolesAsync(cancellationToken);
+            foreach (var role in savedRoles)
+            {
+                if (!AvailableRoleProfiles.Any(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase)))
+                    AvailableRoleProfiles.Add(role);
+            }
 
             var docs = await _runner.ListDocumentsAsync(cancellationToken);
             Documents.Clear();
@@ -370,23 +404,36 @@ public partial class MainWindowViewModel : ObservableObject
             ChatHistory.Add(new ChatTurnViewModel("You", isUser: true, question));
             QuestionText = string.Empty;
 
-            var response = await _runner.AskQuestionAsync(
-                new AskQuestionCommand(question),
-                cancellationToken);
-
-            var meta = response.HasGroundedSources
-                ? BuildResponseMetadataLine(response)
-                : "No authorized sources matched";
-
             var assistantTurn = new ChatTurnViewModel(
                 "Enterprise Assistant",
                 isUser: false,
-                response.Answer,
-                response.Citations,
-                meta);
+                string.Empty,
+                [],
+                "Generating...");
 
             ChatHistory.Add(assistantTurn);
             SelectedChatTurn = assistantTurn;
+
+            var uiSync = SynchronizationContext.Current;
+            var response = await _runner.AskQuestionStreamingAsync(
+                new AskQuestionCommand(question),
+                delta =>
+                {
+                    if (uiSync is not null)
+                        uiSync.Post(_ => assistantTurn.AppendText(delta), null);
+                    else
+                        assistantTurn.AppendText(delta);
+
+                    return Task.CompletedTask;
+                },
+                cancellationToken);
+
+            assistantTurn.Text = response.Answer;
+            assistantTurn.SetCitations(response.Citations);
+            assistantTurn.MetadataLine = response.HasGroundedSources
+                ? BuildResponseMetadataLine(response)
+                : "No authorized sources matched";
+
             UpdateDisplayedCitations(response.Citations);
 
             StatusMessage = response.HasGroundedSources

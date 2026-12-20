@@ -1,14 +1,20 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using PersonalRAGSystem.Application.Features.Chat.Dtos;
 
 namespace PersonalRAGSystem.Presentation.Core.ViewModels;
 
-public sealed class ChatTurnViewModel
+public sealed partial class ChatTurnViewModel : ObservableObject
 {
     public string RoleLabel { get; }
     public bool IsUser { get; }
-    public string Text { get; }
-    public string? MetadataLine { get; }
-    public IReadOnlyList<CitationDto> Citations { get; }
+
+    [ObservableProperty]
+    private string text;
+
+    [ObservableProperty]
+    private string? metadataLine;
+
+    public IReadOnlyList<CitationDto> Citations { get; private set; }
     public DateTimeOffset Timestamp { get; }
 
     public ChatTurnViewModel(
@@ -20,9 +26,13 @@ public sealed class ChatTurnViewModel
     {
         RoleLabel = roleLabel;
         IsUser = isUser;
-        Text = text;
+        this.text = text;
         Citations = citations ?? [];
-        MetadataLine = metadataLine;
+        this.metadataLine = metadataLine;
         Timestamp = DateTimeOffset.Now;
     }
+
+    public void AppendText(string delta) => Text = string.Concat(Text, delta);
+
+    public void SetCitations(IReadOnlyList<CitationDto> citations) => Citations = citations;
 }

@@ -13,7 +13,9 @@ TestResults/
 *.db-wal
 
 # Local sample/dataset files
-data/
+/data/
+benchmarks/data/*
+!benchmarks/data/dsi(101).pdf
 
 # OS files
 Thumbs.db

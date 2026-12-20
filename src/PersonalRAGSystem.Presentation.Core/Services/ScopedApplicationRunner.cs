@@ -67,4 +67,15 @@ public sealed class ScopedApplicationRunner : IApplicationRunner
             var useCase = scope.ServiceProvider.GetRequiredService<AskQuestionUseCase>();
             return await useCase.ExecuteAsync(command, cancellationToken);
         }, cancellationToken);
+
+    public Task<AskQuestionResponseDto> AskQuestionStreamingAsync(
+        AskQuestionCommand command,
+        Func<string, Task> onTextDelta,
+        CancellationToken cancellationToken) =>
+        Task.Run(async () =>
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<AskQuestionUseCase>();
+            return await useCase.ExecuteStreamingAsync(command, onTextDelta, cancellationToken);
+        }, cancellationToken);
 }

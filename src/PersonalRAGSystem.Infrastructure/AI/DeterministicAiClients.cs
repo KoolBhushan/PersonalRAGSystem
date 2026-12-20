@@ -151,11 +151,31 @@ public sealed class DeterministicGroundedChatClient : IChatClient
         return Task.FromResult(response);
     }
 
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("Streaming is not used in this workflow.");
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var response = await GetResponseAsync(messages, options, cancellationToken);
+        var text = response.Text ?? string.Empty;
+        if (!string.IsNullOrEmpty(text))
+        {
+            yield return new ChatResponseUpdate(ChatRole.Assistant, text)
+            {
+                ModelId = response.ModelId
+            };
+        }
+
+        if (response.Usage is not null)
+        {
+            var usageUpdate = new ChatResponseUpdate(ChatRole.Assistant, string.Empty)
+            {
+                ModelId = response.ModelId
+            };
+            usageUpdate.Contents.Add(new UsageContent(response.Usage));
+            yield return usageUpdate;
+        }
+    }
 
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;

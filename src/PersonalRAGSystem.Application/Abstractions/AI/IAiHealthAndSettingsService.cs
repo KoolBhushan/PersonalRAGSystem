@@ -3,7 +3,9 @@ namespace PersonalRAGSystem.Application.Abstractions.AI;
 public sealed record AiRuntimeSettings(
     string Provider,
     string Endpoint,
-    string ChatModel);
+    string ChatModel,
+    string EmbeddingProvider = "LocalDeterministic",
+    string EmbeddingModel = "nomic-embed-text");
 
 public sealed record AiHealthStatus(
     bool IsHealthy,
@@ -20,7 +22,9 @@ public interface IAiHealthAndSettingsService
     Task UpdateOllamaSettingsAsync(
         string endpoint,
         string chatModel,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? embeddingProvider = null,
+        string? embeddingModel = null);
 
     Task<AiHealthStatus> CheckHealthAsync(CancellationToken cancellationToken);
 }

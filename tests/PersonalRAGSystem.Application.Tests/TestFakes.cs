@@ -123,6 +123,16 @@ internal sealed class StubChatCompletionService : IChatCompletionService
             100,
             25));
     }
+
+    public async Task<GroundedAnswerResult> GenerateGroundedAnswerStreamingAsync(
+        GroundedAnswerRequest request,
+        Func<string, Task> onTextDelta,
+        CancellationToken cancellationToken)
+    {
+        var result = await GenerateGroundedAnswerAsync(request, cancellationToken);
+        await onTextDelta(result.Answer);
+        return result;
+    }
 }
 
 internal sealed class StubUserContextProvider(UserContext user) : IUserContextProvider

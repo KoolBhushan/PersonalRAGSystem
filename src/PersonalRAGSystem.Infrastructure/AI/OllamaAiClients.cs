@@ -1,4 +1,7 @@
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.AI;
 
@@ -10,13 +13,22 @@ namespace PersonalRAGSystem.Infrastructure.AI;
 public sealed class OllamaEmbeddingGenerator : IEmbeddingGenerator<string, Embedding<float>>
 {
     private readonly HttpClient _httpClient;
-    private readonly string _model;
+    private readonly Func<(string Endpoint, string Model)> _settingsAccessor;
 
     public OllamaEmbeddingGenerator(HttpClient httpClient, string model)
+        : this(httpClient, () => (httpClient.BaseAddress?.ToString().TrimEnd('/') ?? "http://localhost:11434", model))
+    {
+    }
+
+    public OllamaEmbeddingGenerator(HttpClient httpClient, Func<(string Endpoint, string Model)> settingsAccessor)
     {
         _httpClient = httpClient;
-        _model = model;
-        Metadata = new EmbeddingGeneratorMetadata("Ollama", httpClient.BaseAddress, model);
+        _settingsAccessor = settingsAccessor;
+        var initial = settingsAccessor();
+        Metadata = new EmbeddingGeneratorMetadata(
+            "Ollama",
+            Uri.TryCreate(initial.Endpoint, UriKind.Absolute, out var u) ? u : httpClient.BaseAddress,
+            initial.Model);
     }
 
     public EmbeddingGeneratorMetadata Metadata { get; }
@@ -26,10 +38,13 @@ public sealed class OllamaEmbeddingGenerator : IEmbeddingGenerator<string, Embed
         EmbeddingGenerationOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        var (endpoint, model) = _settingsAccessor();
         var inputList = values.ToArray();
+        var embedUri = new Uri($"{endpoint.TrimEnd('/')}/api/embed");
+
         var response = await _httpClient.PostAsJsonAsync(
-            "/api/embed",
-            new OllamaEmbedRequest(_model, inputList),
+            embedUri,
+            new OllamaEmbedRequest(model, inputList),
             cancellationToken);
 
         response.EnsureSuccessStatusCode();
@@ -62,10 +77,13 @@ public sealed class OllamaEmbeddingGenerator : IEmbeddingGenerator<string, Embed
 }
 
 /// <summary>
-/// MEAI chat client backed by an Ollama HTTP endpoint (/api/chat).
+/// MEAI chat client backed by an Ollama HTTP endpoint (/api/chat) with streaming and bounded token generation.
 /// </summary>
 public sealed class OllamaChatClient : IChatClient
 {
+    private const int DefaultMaxOutputTokens = 320;
+    private const float DefaultTemperature = 0.1f;
+
     private readonly HttpClient _httpClient;
     private readonly Func<(string Endpoint, string Model)> _settingsAccessor;
 
@@ -79,7 +97,10 @@ public sealed class OllamaChatClient : IChatClient
         _httpClient = httpClient;
         _settingsAccessor = settingsAccessor;
         var initial = settingsAccessor();
-        Metadata = new ChatClientMetadata("Ollama", Uri.TryCreate(initial.Endpoint, UriKind.Absolute, out var u) ? u : httpClient.BaseAddress, initial.Model);
+        Metadata = new ChatClientMetadata(
+            "Ollama",
+            Uri.TryCreate(initial.Endpoint, UriKind.Absolute, out var u) ? u : httpClient.BaseAddress,
+            initial.Model);
     }
 
     public ChatClientMetadata Metadata { get; }
@@ -95,11 +116,14 @@ public sealed class OllamaChatClient : IChatClient
             .ToArray();
 
         var chatUri = new Uri($"{endpoint.TrimEnd('/')}/api/chat");
-        var response = await _httpClient.PostAsJsonAsync(
-            chatUri,
-            new OllamaChatRequest(model, ollamaMessages, Stream: false, Think: false),
-            cancellationToken);
+        var request = new OllamaChatRequest(
+            model,
+            ollamaMessages,
+            Stream: false,
+            Think: false,
+            Options: new OllamaRequestOptions(DefaultMaxOutputTokens, DefaultTemperature));
 
+        var response = await _httpClient.PostAsJsonAsync(chatUri, request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var payload = await response.Content.ReadFromJsonAsync<OllamaChatResponse>(cancellationToken)
@@ -117,11 +141,79 @@ public sealed class OllamaChatClient : IChatClient
         };
     }
 
-    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages,
         ChatOptions? options = null,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException("Streaming is not enabled.");
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var (endpoint, model) = _settingsAccessor();
+        var ollamaMessages = messages
+            .Select(m => new OllamaChatMessage(m.Role.Value, m.Text ?? string.Empty))
+            .ToArray();
+
+        var chatUri = new Uri($"{endpoint.TrimEnd('/')}/api/chat");
+        var payloadObj = new OllamaChatRequest(
+            model,
+            ollamaMessages,
+            Stream: true,
+            Think: false,
+            Options: new OllamaRequestOptions(DefaultMaxOutputTokens, DefaultTemperature));
+
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, chatUri)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(payloadObj), Encoding.UTF8, "application/json")
+        };
+
+        using var response = await _httpClient.SendAsync(
+            httpRequest,
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var reader = new StreamReader(stream);
+
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
+
+            var chunk = JsonSerializer.Deserialize<OllamaChatResponse>(line);
+            if (chunk is null)
+                continue;
+
+            var delta = chunk.Message?.Content;
+            if (!string.IsNullOrEmpty(delta))
+            {
+                yield return new ChatResponseUpdate(ChatRole.Assistant, delta)
+                {
+                    ModelId = chunk.Model ?? model
+                };
+            }
+
+            if (chunk.Done)
+            {
+                var finalUpdate = new ChatResponseUpdate(ChatRole.Assistant, string.Empty)
+                {
+                    ModelId = chunk.Model ?? model
+                };
+
+                if (chunk.PromptEvalCount.HasValue || chunk.EvalCount.HasValue)
+                {
+                    finalUpdate.Contents.Add(new UsageContent(new UsageDetails
+                    {
+                        InputTokenCount = chunk.PromptEvalCount,
+                        OutputTokenCount = chunk.EvalCount
+                    }));
+                }
+
+                yield return finalUpdate;
+                break;
+            }
+        }
+    }
 
     public object? GetService(Type serviceType, object? serviceKey = null) =>
         serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
@@ -153,15 +245,21 @@ public sealed class OllamaChatClient : IChatClient
         [property: JsonPropertyName("role")] string Role,
         [property: JsonPropertyName("content")] string Content);
 
+    private sealed record OllamaRequestOptions(
+        [property: JsonPropertyName("num_predict")] int NumPredict,
+        [property: JsonPropertyName("temperature")] float Temperature);
+
     private sealed record OllamaChatRequest(
         [property: JsonPropertyName("model")] string Model,
         [property: JsonPropertyName("messages")] OllamaChatMessage[] Messages,
         [property: JsonPropertyName("stream")] bool Stream,
-        [property: JsonPropertyName("think")] bool Think);
+        [property: JsonPropertyName("think")] bool Think,
+        [property: JsonPropertyName("options")] OllamaRequestOptions Options);
 
     private sealed record OllamaChatResponse(
         [property: JsonPropertyName("model")] string? Model,
         [property: JsonPropertyName("message")] OllamaChatMessage? Message,
+        [property: JsonPropertyName("done")] bool Done,
         [property: JsonPropertyName("prompt_eval_count")] int? PromptEvalCount,
         [property: JsonPropertyName("eval_count")] int? EvalCount);
 }

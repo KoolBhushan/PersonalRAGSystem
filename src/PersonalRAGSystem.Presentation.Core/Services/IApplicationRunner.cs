@@ -15,4 +15,5 @@ public interface IApplicationRunner
     Task<IngestDocumentsBatchResult> IngestDocumentsBatchAsync(IngestDocumentsBatchCommand command, CancellationToken cancellationToken);
     Task DeleteDocumentAsync(DeleteDocumentCommand command, CancellationToken cancellationToken);
     Task<AskQuestionResponseDto> AskQuestionAsync(AskQuestionCommand command, CancellationToken cancellationToken);
+    Task<AskQuestionResponseDto> AskQuestionStreamingAsync(AskQuestionCommand command, Func<string, Task> onTextDelta, CancellationToken cancellationToken);
 }

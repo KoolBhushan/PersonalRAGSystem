@@ -126,11 +126,49 @@ Prebuilt self-contained **installers** and portable archives for **Windows**, **
 
 ---
 
+---
+
+## Performance Benchmark
+
+Evaluated on a real **73-page (1.78 MB, 1,44,758 chars)** Hugging Face PDF ([`benchmarks/data/dsi(101).pdf`](benchmarks/data/dsi(101).pdf)) using **`Ollama` (`qwen3.5:4b`)** on Windows 11 x64 / .NET 10. Full report: [`BENCHMARK.md`](BENCHMARK.md).
+
+| Metric | `LocalDeterministic` (256-dim Hash) | `Ollama` (`nomic-embed-text`, 768-dim) |
+| :--- | ---: | ---: |
+| **Chunking (212 chunks, avg 780 chars)** | 2 ms | 2 ms |
+| **Warm End-to-End Ingestion** | 1,223 ms (0.87 MB DB) | 3,508 ms (1.27 MB DB) |
+| **Peak Working Set Memory** | 134.1 MB | 141.2 MB |
+| **Warm Retrieval Overhead** | 9–19 ms | 29–33 ms |
+| **In-Document Top Similarity Score** | 0.45 – 0.57 | **0.63 – 0.70** |
+| **RBAC Unauthorized Query Rejection** | 1 ms (0 citations) | 1 ms (0 citations) |
+
+Reproduce anytime with:
+```powershell
+./benchmarks/Run-RagBenchmark.ps1
+# Or with Ollama neural embeddings:
+./benchmarks/Run-RagBenchmark.ps1 -EmbeddingProvider Ollama -EmbeddingModel nomic-embed-text
+```
+
+---
+
+## Verify Your Setup (5 Sample Questions)
+
+Upload the included sample PDF ([`benchmarks/data/dsi(101).pdf`](benchmarks/data/dsi(101).pdf) — *Machine Learning For Dummies, IBM Limited Edition*) using **Upload Documents...** with your active role (e.g., `Student`), wait for indexing to finish, and ask these 5 questions to verify retrieval, grounding, and refusal behavior:
+
+| # | Sample Question | Expected Grounded Answer |
+| :---: | :--- | :--- |
+| **1** | *What are the six key enablers that have made the machine learning market real?* | Lists the 6 enablers from Chapter 1: powerful/dense processors, lower data storage/management costs, distributed cluster compute, commercial datasets/APIs, open-source ML algorithms/frameworks, and consumable visualization. |
+| **2** | *Why does the book warn about correlation without understanding data context?* | Explains that without context correlations can be misinterpreted (e.g., a tree losing leaves in summer vs. winter, or falling leaves appearing correlated with coat purchases only because both happen in cold weather). |
+| **3** | *What examples of structured data sources are listed in Chapter 3?* | Mentions sensor data (RFID, smart meters, medical devices, GPS), weblog data, point-of-sale data, financial data, weather data, and click-stream data. |
+| **4** | *In Chapter 4 (Step 3: Evaluation), what happens when you remove biases during a machine learning pilot?* | Explains that removing biases often reveals pilot results that differ significantly from management's assumptions, showing how customer expectations and requirements are changing. |
+| **5** | *What is the WiFi password for the Mars habitat cafeteria?* | **Refusal check:** Replies *"I do not know..."* without fabricating an answer, confirming hallucination guardrails are active. |
+
+---
+
 ## Known Limitations
 
 1. **No OCR for Scanned PDFs**: `PdfTextExtractor` extracts embedded text layers via `PdfPig`; image-only/scanned PDFs produce no extractable chunks.
 2. **In-Process SQLite Vector Search**: Embeddings are stored as `BLOB`s in SQLite and scored in-memory (with SQLite `LIKE` pre-narrowing above 1,500 chunks). Very large datasets (100k+ chunks) should migrate `IVectorStore` to a dedicated vector database.
 3. **LocalDeterministic Embeddings Are Lexical**: When `EmbeddingProvider` is `"LocalDeterministic"`, embeddings are 256-dimensional SHA-256 feature hashes of tokens and character trigrams. Synonyms without shared vocabulary benefit from a neural embedding model (e.g., `nomic-embed-text`).
-4. **Non-Streaming Chat Responses**: `IChatClient.GetResponseAsync` waits for the full completion before rendering the assistant bubble.
+4. **Streaming Chat with Plain-Markdown Finalization**: Assistant tokens stream live into the chat bubble via `GetStreamingResponseAsync` for Ollama/OpenAI-compatible providers, while citation metadata is attached once completion finishes.
 5. **Simulated Desktop Role Switcher**: `InMemoryUserContextProvider` models role-based access control locally in the desktop session rather than integrating with an external IdP (Entra ID / OIDC).
 6. **Transitive NuGet Audit Warnings (`NU1903`)**: `Microsoft.EntityFrameworkCore.Sqlite` 10.0.1 and `Avalonia` 11.2.5 transitively reference `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 and `Tmds.DBus.Protocol` 0.20.0, which trigger NuGet audit warnings during restore/build.

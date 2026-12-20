@@ -36,8 +36,23 @@ public sealed class AskQuestionUseCase
         _userContextProvider = userContextProvider;
     }
 
-    public async Task<AskQuestionResponseDto> ExecuteAsync(
+    public Task<AskQuestionResponseDto> ExecuteAsync(
         AskQuestionCommand command,
+        CancellationToken cancellationToken) =>
+        ExecuteInternalAsync(command, onTextDelta: null, cancellationToken);
+
+    public Task<AskQuestionResponseDto> ExecuteStreamingAsync(
+        AskQuestionCommand command,
+        Func<string, Task> onTextDelta,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(onTextDelta);
+        return ExecuteInternalAsync(command, onTextDelta, cancellationToken);
+    }
+
+    private async Task<AskQuestionResponseDto> ExecuteInternalAsync(
+        AskQuestionCommand command,
+        Func<string, Task>? onTextDelta,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -59,6 +74,9 @@ public sealed class AskQuestionUseCase
 
         if (authorizedDocumentIds.Count == 0)
         {
+            if (onTextDelta is not null)
+                await onTextDelta(InsufficientKnowledgeMessage);
+
             return new AskQuestionResponseDto(
                 InsufficientKnowledgeMessage,
                 HasGroundedSources: false,
@@ -80,6 +98,9 @@ public sealed class AskQuestionUseCase
 
         if (retrieved.Count == 0)
         {
+            if (onTextDelta is not null)
+                await onTextDelta(InsufficientKnowledgeMessage);
+
             return new AskQuestionResponseDto(
                 InsufficientKnowledgeMessage,
                 HasGroundedSources: false,
@@ -99,9 +120,10 @@ public sealed class AskQuestionUseCase
                 r.Score))
             .ToArray();
 
-        var completion = await _chatCompletionService.GenerateGroundedAnswerAsync(
-            new GroundedAnswerRequest(trimmedQuestion, contextItems),
-            cancellationToken);
+        var answerRequest = new GroundedAnswerRequest(trimmedQuestion, contextItems);
+        var completion = onTextDelta is null
+            ? await _chatCompletionService.GenerateGroundedAnswerAsync(answerRequest, cancellationToken)
+            : await _chatCompletionService.GenerateGroundedAnswerStreamingAsync(answerRequest, onTextDelta, cancellationToken);
 
         var citations = retrieved
             .Select(r => new CitationDto(

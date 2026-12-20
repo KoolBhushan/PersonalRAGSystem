@@ -142,7 +142,7 @@ public sealed class AiIntegrationTests : IDisposable
 
             var factory = new SingleHttpClientFactory(new HttpClient(handler));
             var service = new RuntimeAiHealthAndSettingsService(
-                Microsoft.Extensions.Options.Options.Create(new AiOptions { Provider = "Ollama", Endpoint = "http://localhost:11434", ChatModel = "qwen3.5:4b" }),
+                Microsoft.Extensions.Options.Options.Create(new AiOptions { Provider = "Ollama", EmbeddingProvider = "LocalDeterministic", Endpoint = "http://localhost:11434", ChatModel = "qwen3.5:4b" }),
                 factory,
                 tempSettings);
 

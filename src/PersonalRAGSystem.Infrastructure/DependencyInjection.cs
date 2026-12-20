@@ -63,16 +63,22 @@ public static class DependencyInjection
         {
             var aiOptions = sp.GetRequiredService<IOptions<AiOptions>>().Value;
             var httpFactory = sp.GetRequiredService<IHttpClientFactory>();
-            var embeddingProvider = string.IsNullOrWhiteSpace(aiOptions.EmbeddingProvider)
-                ? aiOptions.Provider
-                : aiOptions.EmbeddingProvider;
+            var runtimeSettings = sp.GetRequiredService<RuntimeAiHealthAndSettingsService>();
+            var current = runtimeSettings.GetSettings();
 
-            return embeddingProvider.ToLowerInvariant() switch
-            {
-                "ollama" => new OllamaEmbeddingGenerator(httpFactory.CreateClient("AiHttpClient"), aiOptions.EmbeddingModel),
-                "openaicompatible" => new OpenAICompatibleEmbeddingGenerator(httpFactory.CreateClient("AiHttpClient"), aiOptions.EmbeddingModel, aiOptions.ApiKey),
-                _ => new DeterministicEmbeddingGenerator()
-            };
+            if (string.Equals(current.EmbeddingProvider, "OpenAICompatible", StringComparison.OrdinalIgnoreCase))
+                return new OpenAICompatibleEmbeddingGenerator(httpFactory.CreateClient("AiHttpClient"), current.EmbeddingModel, aiOptions.ApiKey);
+
+            var deterministic = new DeterministicEmbeddingGenerator();
+            var ollama = new OllamaEmbeddingGenerator(
+                httpFactory.CreateClient("AiHttpClient"),
+                () =>
+                {
+                    var s = runtimeSettings.GetSettings();
+                    return (s.Endpoint, s.EmbeddingModel);
+                });
+
+            return new DynamicEmbeddingGenerator(runtimeSettings, deterministic, ollama);
         });
 
         services.AddSingleton<IChatClient>(sp =>
@@ -116,6 +122,7 @@ public static class DependencyInjection
         services.AddSingleton<IDocumentChunker, SlidingWindowDocumentChunker>();
 
         services.AddSingleton<IUserContextProvider, InMemoryUserContextProvider>();
+        services.AddSingleton<IRoleCatalogService, FileRoleCatalogService>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         return services;
@@ -130,6 +137,9 @@ public static class DependencyInjection
         await using var scope = serviceProvider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>();
         await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+
+        // Warm up EF Core SQLite query plan & connection pool so the first user query is fast.
+        _ = await dbContext.Documents.AsNoTracking().CountAsync(cancellationToken);
     }
 
     /// <summary>
