@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PersonalRAGSystem.Domain\PersonalRAGSystem.Domain.csproj" />
+    <ProjectReference Include="..\..\src\PersonalRAGSystem.Application\PersonalRAGSystem.Application.csproj" />
+    <ProjectReference Include="..\..\src\PersonalRAGSystem.Infrastructure\PersonalRAGSystem.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\PersonalRAGSystem.Presentation.Core\PersonalRAGSystem.Presentation.Core.csproj" />
+  </ItemGroup>
+
+</Project>

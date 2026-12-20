@@ -1,6 +1,0 @@
-namespace EnterpriseKnowledgeAssistant.Application.Features.Chat.Commands;
-
-public sealed record AskQuestionCommand(
-    string Question,
-    int TopK = 5,
-    double MinimumScore = 0.20);

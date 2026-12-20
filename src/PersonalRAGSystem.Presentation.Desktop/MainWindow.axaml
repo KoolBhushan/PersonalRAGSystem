@@ -1,0 +1,373 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:PersonalRAGSystem.Presentation.Core.ViewModels;assembly=PersonalRAGSystem.Presentation.Core"
+        xmlns:dto="clr-namespace:PersonalRAGSystem.Application.Features.Documents.Dtos;assembly=PersonalRAGSystem.Application"
+        xmlns:chatDto="clr-namespace:PersonalRAGSystem.Application.Features.Chat.Dtos;assembly=PersonalRAGSystem.Application"
+        xmlns:behaviors="clr-namespace:PersonalRAGSystem.Presentation.Desktop.Behaviors"
+        mc:Ignorable="d"
+        x:Class="PersonalRAGSystem.Presentation.Desktop.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Personal RAG System"
+        Width="1320"
+        Height="800"
+        MinWidth="980"
+        MinHeight="620"
+        Background="{StaticResource ObsidianWindowBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid Margin="14" RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Top Header Bar -->
+        <Border Grid.Row="0" Classes="TileCard" Margin="0,0,0,10" Padding="16,12">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Spacing="12">
+                    <TextBlock Text="Personal RAG System"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                    <Border Background="#132E32"
+                            BorderBrush="#1E4D48"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="10,4"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Ellipse Width="7" Height="7" Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="SYSTEM OK"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource SuccessBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                    <TextBlock Text="Active User Role:"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontWeight="SemiBold" />
+                    <ComboBox Width="150"
+                              Classes="MidnightCombo"
+                              AutomationProperties.AutomationId="RoleProfileComboBox"
+                              ItemsSource="{Binding AvailableRoleProfiles}"
+                              SelectedItem="{Binding SelectedRoleProfile}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Dashboard KPI Tiles Row -->
+        <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,10,*,10,*">
+
+            <!-- KPI Tile 1: Indexed Documents -->
+            <Border Grid.Column="0" Classes="TileCard" Padding="16,12">
+                <Grid>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="INDEXED DOCUMENTS"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{Binding Documents.Count}"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="files"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       VerticalAlignment="Bottom"
+                                       Margin="0,0,0,4" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="SQLite + RAG"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource SuccessBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Bottom" />
+                </Grid>
+            </Border>
+
+            <!-- KPI Tile 2: Knowledge Chunks -->
+            <Border Grid.Column="2" Classes="TileCard" Padding="16,12">
+                <Grid>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="KNOWLEDGE CHUNKS"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="{Binding TotalChunkCount}"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="vectors"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       VerticalAlignment="Bottom"
+                                       Margin="0,0,0,4" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Hybrid Search"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource CitationTitleBrush}"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Bottom" />
+                </Grid>
+            </Border>
+
+            <!-- KPI Tile 3: Active Role & Grounded Sources -->
+            <Border Grid.Column="4" Classes="TileCard" Padding="16,12">
+                <Grid>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="ACTIVE ACCESS SCOPE &amp; SOURCES"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding SelectedRoleProfile}"
+                                       FontSize="22"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock FontSize="12"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       VerticalAlignment="Bottom"
+                                       Margin="0,0,0,3"
+                                       Text="{Binding SelectedCitations.Count, StringFormat='{}{0} citations'}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Spacing="5"
+                                Margin="0,0,0,4">
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource DarkAccentBrush}" />
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource DarkAccentBrush}" />
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource DarkPinkAccentBrush}" />
+                        <Ellipse Width="7" Height="7" Fill="{StaticResource DarkBorderBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Main 3-Column Workspace -->
+        <Grid Grid.Row="2" ColumnDefinitions="330,8,*,8,350">
+
+            <!-- Left Column: Knowledge Library -->
+            <Border Grid.Column="0" Classes="TileCard" Padding="12">
+                <Grid RowDefinitions="Auto,Auto,*,Auto">
+                    <TextBlock Grid.Row="0"
+                               Text="Knowledge Library"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,10" />
+
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10" Spacing="6">
+                        <TextBlock Text="Allowed Roles (comma-separated, empty = public):"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Classes="MidnightInput"
+                                 Text="{Binding NewDocumentAllowedRolesText, Mode=TwoWay}"
+                                 Watermark="e.g. Employee, HR"
+                                 AutomationProperties.AutomationId="AllowedRolesTextBox" />
+
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <Button Grid.Column="0"
+                                    Content="Upload Documents..."
+                                    Classes="SecondaryAction"
+                                    Foreground="{StaticResource UploadAccentBrush}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    AutomationProperties.AutomationId="UploadDocumentButton"
+                                    Command="{Binding UploadDocumentCommand}" />
+                            <Button Grid.Column="2"
+                                    Content="Cancel"
+                                    Classes="SecondaryAction"
+                                    Command="{Binding UploadDocumentCancelCommand}"
+                                    IsVisible="{Binding IsBusy}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <ListBox Grid.Row="2"
+                             Classes="MidnightList"
+                             AutomationProperties.AutomationId="DocumentsListBox"
+                             ItemsSource="{Binding Documents}"
+                             SelectedItem="{Binding SelectedDocument}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="dto:DocumentSummaryDto">
+                                <StackPanel Margin="2,4" Spacing="2">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}">
+                                        <Run Text="{Binding Format}" />
+                                        <Run Text=" | " />
+                                        <Run Text="{Binding Status}" />
+                                        <Run Text=" | " />
+                                        <Run Text="{Binding ChunkCount}" />
+                                        <Run Text=" chunks" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,0" HorizontalAlignment="Right" Spacing="8">
+                        <Button Content="Re-index"
+                                Classes="SecondaryAction"
+                                Foreground="{StaticResource SuccessBrush}"
+                                AutomationProperties.AutomationId="ReindexButton"
+                                Command="{Binding ReindexSelectedDocumentCommand}" />
+                        <Button Content="Delete"
+                                Classes="SecondaryAction"
+                                Foreground="{StaticResource DangerBrush}"
+                                AutomationProperties.AutomationId="DeleteDocumentButton"
+                                Command="{Binding DeleteSelectedDocumentCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="8" Background="Transparent" ResizeDirection="Columns" />
+
+            <!-- Center Column: Assistant Chat -->
+            <Border Grid.Column="2" Classes="TileCard" Padding="12">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <TextBlock Grid.Row="0"
+                               Text="Assistant Conversation"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,10" />
+
+                    <ListBox Grid.Row="1"
+                             Classes="MidnightList"
+                             AutomationProperties.AutomationId="ChatHistoryListBox"
+                             ItemsSource="{Binding ChatHistory}"
+                             SelectedItem="{Binding SelectedChatTurn}"
+                             behaviors:AutoScrollBehavior.AutoScrollToBottom="True">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ChatTurnViewModel">
+                                <Border Classes="ChatBubble" Classes.user="{Binding IsUser}">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{Binding RoleLabel}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}" />
+                                        <SelectableTextBlock behaviors:MarkdownTextBehavior.Markdown="{Binding Text}"
+                                                             TextWrapping="Wrap"
+                                                             Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding MetadataLine}"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource TextMutedBrush}"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Grid Grid.Row="2" Margin="0,10,0,0" ColumnDefinitions="*,8,Auto,6,Auto">
+                        <TextBox Grid.Column="0"
+                                 Classes="MidnightInput"
+                                 AutomationProperties.AutomationId="QuestionTextBox"
+                                 Text="{Binding QuestionText, Mode=TwoWay}"
+                                 Watermark="Ask a question about your authorized documents..."
+                                 AcceptsReturn="False">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding AskQuestionCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+
+                        <Button Grid.Column="2"
+                                Content="Ask"
+                                Classes="AskAction"
+                                AutomationProperties.AutomationId="AskQuestionButton"
+                                Command="{Binding AskQuestionCommand}"
+                                MinWidth="84"
+                                HorizontalContentAlignment="Center" />
+
+                        <Button Grid.Column="4"
+                                Content="Stop"
+                                Classes="SecondaryAction"
+                                Command="{Binding AskQuestionCancelCommand}"
+                                IsVisible="{Binding IsBusy}" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="3" Width="8" Background="Transparent" ResizeDirection="Columns" />
+
+            <!-- Right Column: Citations -->
+            <Border Grid.Column="4" Classes="TileCard" Padding="12">
+                <Grid RowDefinitions="Auto,*">
+                    <TextBlock Grid.Row="0"
+                               Text="Grounded Citations"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,10" />
+
+                    <ListBox Grid.Row="1"
+                             Classes="MidnightList"
+                             AutomationProperties.AutomationId="CitationsListBox"
+                             ItemsSource="{Binding SelectedCitations}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="chatDto:CitationDto">
+                                <Border Background="{StaticResource UserBubbleBrush}"
+                                        BorderBrush="{StaticResource DarkBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="10"
+                                        Margin="2">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{Binding DocumentTitle}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource CitationTitleBrush}"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock FontSize="11" Foreground="{StaticResource TextMutedBrush}">
+                                            <Run Text="Section: " />
+                                            <Run Text="{Binding SectionReference}" />
+                                            <Run Text=" | Page: " />
+                                            <Run Text="{Binding PageNumber, TargetNullValue=N/A}" />
+                                            <Run Text=" | Score: " />
+                                            <Run Text="{Binding RelevanceScore, StringFormat='{}{0:F2}'}" />
+                                        </TextBlock>
+                                        <SelectableTextBlock Text="{Binding Snippet}"
+                                                             TextWrapping="Wrap"
+                                                             FontSize="12"
+                                                             Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Bottom Status & Error Bar -->
+        <Border Grid.Row="3" Classes="TileCard" Margin="0,10,0,0" Padding="12,8">
+            <DockPanel LastChildFill="True">
+                <ProgressBar DockPanel.Dock="Right"
+                             Width="120"
+                             Height="6"
+                             IsIndeterminate="True"
+                             Foreground="{StaticResource DarkAccentBrush}"
+                             IsVisible="{Binding IsBusy}"
+                             VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding ErrorMessage}"
+                           Foreground="{StaticResource DangerBrush}"
+                           FontWeight="SemiBold"
+                           Margin="0,0,12,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusMessage}"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

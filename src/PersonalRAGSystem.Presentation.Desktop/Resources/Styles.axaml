@@ -1,0 +1,132 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <!-- Midnight Indigo & Cyber-Violet Dashboard Palette (WCAG AA/AAA verified) -->
+        <Color x:Key="ObsidianWindowColor">#14142B</Color>
+        <Color x:Key="DarkSurfaceColor">#1D1C36</Color>
+        <Color x:Key="DarkAssistantBubbleColor">#181730</Color>
+        <Color x:Key="DarkUserBubbleColor">#252444</Color>
+        <Color x:Key="DarkSelectionColor">#2D2B58</Color>
+        <Color x:Key="DarkHoverColor">#242342</Color>
+        <Color x:Key="DarkBorderColor">#2E2D52</Color>
+        <Color x:Key="DarkAccentColor">#6C72FF</Color>
+        <Color x:Key="DarkPinkAccentColor">#EC4899</Color>
+        <Color x:Key="DarkTextPrimaryColor">#F8FAFC</Color>
+        <Color x:Key="DarkTextSecondaryColor">#9493B8</Color>
+        <Color x:Key="DarkAccentTextColor">#8B92FF</Color>
+        <Color x:Key="DarkSuccessTextColor">#34D399</Color>
+        <Color x:Key="DarkDangerTextColor">#F87171</Color>
+        <Color x:Key="UploadAccentColor">#38BDF8</Color>
+        <Color x:Key="AskAccentColor">#BE185D</Color>
+        <Color x:Key="AskAccentHoverColor">#DB2777</Color>
+
+        <SolidColorBrush x:Key="ObsidianWindowBrush" Color="{StaticResource ObsidianWindowColor}" />
+        <SolidColorBrush x:Key="DarkSurfaceBrush" Color="{StaticResource DarkSurfaceColor}" />
+        <SolidColorBrush x:Key="AssistantBubbleBrush" Color="{StaticResource DarkAssistantBubbleColor}" />
+        <SolidColorBrush x:Key="UserBubbleBrush" Color="{StaticResource DarkUserBubbleColor}" />
+        <SolidColorBrush x:Key="DarkSelectionBrush" Color="{StaticResource DarkSelectionColor}" />
+        <SolidColorBrush x:Key="DarkHoverBrush" Color="{StaticResource DarkHoverColor}" />
+        <SolidColorBrush x:Key="DarkBorderBrush" Color="{StaticResource DarkBorderColor}" />
+        <SolidColorBrush x:Key="DarkAccentBrush" Color="{StaticResource DarkAccentColor}" />
+        <SolidColorBrush x:Key="DarkPinkAccentBrush" Color="{StaticResource DarkPinkAccentColor}" />
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource DarkTextPrimaryColor}" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource DarkTextSecondaryColor}" />
+        <SolidColorBrush x:Key="CitationTitleBrush" Color="{StaticResource DarkAccentTextColor}" />
+        <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource DarkSuccessTextColor}" />
+        <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DarkDangerTextColor}" />
+        <SolidColorBrush x:Key="UploadAccentBrush" Color="{StaticResource UploadAccentColor}" />
+        <SolidColorBrush x:Key="AskAccentBrush" Color="{StaticResource AskAccentColor}" />
+        <SolidColorBrush x:Key="AskAccentHoverBrush" Color="{StaticResource AskAccentHoverColor}" />
+    </Styles.Resources>
+
+    <!-- Card Tile Style -->
+    <Style Selector="Border.TileCard">
+        <Setter Property="Background" Value="{StaticResource DarkSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DarkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="14" />
+    </Style>
+
+    <!-- Secondary Action Button Style (Upload / Re-index / Delete / Stop) -->
+    <Style Selector="Button.SecondaryAction">
+        <Setter Property="Background" Value="{StaticResource UserBubbleBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DarkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.SecondaryAction:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource DarkSelectionBrush}" />
+    </Style>
+
+    <!-- Primary Ask Button Style -->
+    <Style Selector="Button.AskAction">
+        <Setter Property="Background" Value="{StaticResource AskAccentBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AskAccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.AskAction:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource AskAccentHoverBrush}" />
+    </Style>
+
+    <!-- Input TextBox & ComboBox Overrides -->
+    <Style Selector="TextBox.MidnightInput">
+        <Setter Property="Background" Value="{StaticResource UserBubbleBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DarkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="10,7" />
+    </Style>
+
+    <Style Selector="ComboBox.MidnightCombo">
+        <Setter Property="Background" Value="{StaticResource UserBubbleBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DarkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+
+    <!-- Modern ListBoxItem Selection Style -->
+    <Style Selector="ListBox.MidnightList">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="ListBox.MidnightList > ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="ListBox.MidnightList > ListBoxItem:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource DarkHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.MidnightList > ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource DarkSelectionBrush}" />
+    </Style>
+
+    <!-- Chat Message Bubble Styles -->
+    <Style Selector="Border.ChatBubble">
+        <Setter Property="Background" Value="{StaticResource AssistantBubbleBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DarkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="Margin" Value="2" />
+    </Style>
+    <Style Selector="Border.ChatBubble.user">
+        <Setter Property="Background" Value="{StaticResource UserBubbleBrush}" />
+    </Style>
+
+</Styles>

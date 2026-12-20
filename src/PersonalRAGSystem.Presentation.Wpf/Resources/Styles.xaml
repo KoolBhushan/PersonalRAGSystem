@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Midnight Indigo & Cyber-Violet Dashboard Palette (WCAG AA/AAA verified) -->
+    <Color x:Key="ObsidianWindowColor">#14142B</Color>
+    <Color x:Key="DarkSurfaceColor">#1D1C36</Color>
+    <Color x:Key="DarkAssistantBubbleColor">#181730</Color>
+    <Color x:Key="DarkUserBubbleColor">#252444</Color>
+    <Color x:Key="DarkSelectionColor">#2D2B58</Color>
+    <Color x:Key="DarkHoverColor">#242342</Color>
+    <Color x:Key="DarkBorderColor">#2E2D52</Color>
+    <Color x:Key="DarkAccentColor">#6C72FF</Color>
+    <Color x:Key="DarkPinkAccentColor">#EC4899</Color>
+    <Color x:Key="DarkTextPrimaryColor">#F8FAFC</Color>
+    <Color x:Key="DarkTextSecondaryColor">#9493B8</Color>
+    <Color x:Key="DarkAccentTextColor">#8B92FF</Color>
+    <Color x:Key="DarkSuccessTextColor">#34D399</Color>
+    <Color x:Key="DarkDangerTextColor">#F87171</Color>
+    <Color x:Key="UploadAccentColor">#38BDF8</Color>
+    <Color x:Key="UploadAccentHoverColor">#6366F1</Color>
+    <Color x:Key="AskAccentColor">#BE185D</Color>
+    <Color x:Key="AskAccentHoverColor">#DB2777</Color>
+
+    <SolidColorBrush x:Key="ObsidianWindowBrush" Color="{StaticResource ObsidianWindowColor}" />
+    <SolidColorBrush x:Key="DarkSurfaceBrush" Color="{StaticResource DarkSurfaceColor}" />
+    <SolidColorBrush x:Key="AssistantBubbleBrush" Color="{StaticResource DarkAssistantBubbleColor}" />
+    <SolidColorBrush x:Key="UserBubbleBrush" Color="{StaticResource DarkUserBubbleColor}" />
+    <SolidColorBrush x:Key="DarkSelectionBrush" Color="{StaticResource DarkSelectionColor}" />
+    <SolidColorBrush x:Key="DarkHoverBrush" Color="{StaticResource DarkHoverColor}" />
+    <SolidColorBrush x:Key="DarkBorderBrush" Color="{StaticResource DarkBorderColor}" />
+    <SolidColorBrush x:Key="DarkAccentBrush" Color="{StaticResource DarkAccentColor}" />
+    <SolidColorBrush x:Key="DarkPinkAccentBrush" Color="{StaticResource DarkPinkAccentColor}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource DarkTextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource DarkTextSecondaryColor}" />
+    <SolidColorBrush x:Key="CitationTitleBrush" Color="{StaticResource DarkAccentTextColor}" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource DarkSuccessTextColor}" />
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DarkDangerTextColor}" />
+    <SolidColorBrush x:Key="UploadAccentBrush" Color="{StaticResource UploadAccentColor}" />
+    <SolidColorBrush x:Key="UploadAccentHoverBrush" Color="{StaticResource UploadAccentHoverColor}" />
+    <SolidColorBrush x:Key="AskAccentBrush" Color="{StaticResource AskAccentColor}" />
+    <SolidColorBrush x:Key="AskAccentHoverBrush" Color="{StaticResource AskAccentHoverColor}" />
+
+    <!-- Override WPF-UI default #202020 neutral grey Color and Brush resources -->
+    <Color x:Key="ApplicationBackgroundColor">#14142B</Color>
+    <Color x:Key="SolidBackgroundFillColorBase">#14142B</Color>
+    <Color x:Key="SolidBackgroundFillColorSecondary">#1D1C36</Color>
+    <Color x:Key="SolidBackgroundFillColorTertiary">#252444</Color>
+    <SolidColorBrush x:Key="TitleBarBackground" Color="{StaticResource ObsidianWindowColor}" />
+    <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="{StaticResource ObsidianWindowColor}" />
+    <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="{StaticResource ObsidianWindowColor}" />
+    <SolidColorBrush x:Key="SolidBackgroundFillColorSecondaryBrush" Color="{StaticResource DarkSurfaceColor}" />
+    <SolidColorBrush x:Key="SolidBackgroundFillColorTertiaryBrush" Color="{StaticResource DarkUserBubbleColor}" />
+    <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="{StaticResource DarkSurfaceColor}" />
+    <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="{StaticResource DarkBorderColor}" />
+    <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="{StaticResource DarkUserBubbleColor}" />
+    <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="{StaticResource DarkSelectionColor}" />
+    <SolidColorBrush x:Key="ControlFillColorTertiaryBrush" Color="#353368" />
+    <SolidColorBrush x:Key="ControlFillColorDisabledBrush" Color="#1B1A33" />
+    <SolidColorBrush x:Key="ControlFillColorInputActiveBrush" Color="{StaticResource DarkUserBubbleColor}" />
+    <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="{StaticResource DarkBorderColor}" />
+    <SolidColorBrush x:Key="ControlElevationBorderBrush" Color="{StaticResource DarkBorderColor}" />
+
+    <Style x:Key="ModernDarkListBoxItemStyle" TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="ItemBorder"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="Transparent"
+                            BorderThickness="2,0,0,0"
+                            CornerRadius="8"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource DarkHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource DarkSelectionBrush}" />
+                            <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{StaticResource DarkAccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

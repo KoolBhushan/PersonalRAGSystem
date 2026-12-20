@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PersonalRAGSystem.Application/PersonalRAGSystem.Application.csproj" />
+    <Project Path="src/PersonalRAGSystem.Domain/PersonalRAGSystem.Domain.csproj" />
+    <Project Path="src/PersonalRAGSystem.Infrastructure/PersonalRAGSystem.Infrastructure.csproj" />
+    <Project Path="src/PersonalRAGSystem.Presentation.Core/PersonalRAGSystem.Presentation.Core.csproj" />
+    <Project Path="src/PersonalRAGSystem.Presentation.Desktop/PersonalRAGSystem.Presentation.Desktop.csproj" />
+    <Project Path="src/PersonalRAGSystem.Presentation.Wpf/PersonalRAGSystem.Presentation.Wpf.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PersonalRAGSystem.Application.Tests/PersonalRAGSystem.Application.Tests.csproj" />
+    <Project Path="tests/PersonalRAGSystem.Architecture.Tests/PersonalRAGSystem.Architecture.Tests.csproj" />
+    <Project Path="tests/PersonalRAGSystem.Domain.Tests/PersonalRAGSystem.Domain.Tests.csproj" />
+    <Project Path="tests/PersonalRAGSystem.Infrastructure.Tests/PersonalRAGSystem.Infrastructure.Tests.csproj" />
+    <Project Path="tests/PersonalRAGSystem.Presentation.Tests/PersonalRAGSystem.Presentation.Tests.csproj" />
+  </Folder>
+</Solution>
