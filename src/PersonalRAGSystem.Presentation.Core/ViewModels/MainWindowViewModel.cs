@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PersonalRAGSystem.Application.Abstractions.AI;
 using PersonalRAGSystem.Application.Abstractions.Security;
 using PersonalRAGSystem.Application.Features.Chat.Commands;
 using PersonalRAGSystem.Application.Features.Chat.Dtos;
@@ -17,6 +18,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IApplicationRunner _runner;
     private readonly IFileDialogService _fileDialogService;
     private readonly IUserContextProvider _userContextProvider;
+    private readonly IAiHealthAndSettingsService _aiSettingsService;
     private readonly ILogger<MainWindowViewModel> _logger;
 
     [ObservableProperty]
@@ -38,14 +40,17 @@ public partial class MainWindowViewModel : ObservableObject
     private DocumentSummaryDto? selectedDocument;
 
     [ObservableProperty]
-    private string newDocumentAllowedRolesText = "Employee";
+    private string newDocumentAllowedRolesText = "Student";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AskQuestionCommand))]
     private string questionText = string.Empty;
 
     [ObservableProperty]
-    private string selectedRoleProfile = "Employee";
+    private string selectedRoleProfile = "Student";
+
+    [ObservableProperty]
+    private string customRoleText = string.Empty;
 
     [ObservableProperty]
     private ChatTurnViewModel? selectedChatTurn;
@@ -53,12 +58,31 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private int totalChunkCount;
 
+    [ObservableProperty]
+    private bool isSystemHealthy;
+
+    [ObservableProperty]
+    private string systemStatusText = "CHECKING...";
+
+    [ObservableProperty]
+    private string systemStatusDetails = "Checking AI backend...";
+
+    [ObservableProperty]
+    private bool isSettingsOpen;
+
+    [ObservableProperty]
+    private string ollamaEndpointText = "http://localhost:11434";
+
+    [ObservableProperty]
+    private string ollamaModelText = "qwen3.5:4b";
+
     public ObservableCollection<DocumentSummaryDto> Documents { get; } = [];
     public ObservableCollection<ChatTurnViewModel> ChatHistory { get; } = [];
     public ObservableCollection<CitationDto> SelectedCitations { get; } = [];
 
-    public IReadOnlyList<string> AvailableRoleProfiles { get; } =
+    public ObservableCollection<string> AvailableRoleProfiles { get; } =
     [
+        "Student",
         "Employee",
         "HR",
         "Finance",
@@ -70,20 +94,102 @@ public partial class MainWindowViewModel : ObservableObject
         IApplicationRunner runner,
         IFileDialogService fileDialogService,
         IUserContextProvider userContextProvider,
+        IAiHealthAndSettingsService aiSettingsService,
         ILogger<MainWindowViewModel> logger)
     {
         _runner = runner;
         _fileDialogService = fileDialogService;
         _userContextProvider = userContextProvider;
+        _aiSettingsService = aiSettingsService;
         _logger = logger;
+
+        var currentSettings = _aiSettingsService.GetSettings();
+        ollamaEndpointText = currentSettings.Endpoint;
+        ollamaModelText = currentSettings.ChatModel;
 
         ApplySelectedRoleProfile(SelectedRoleProfile);
     }
 
     partial void OnSelectedRoleProfileChanged(string value)
     {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
         ApplySelectedRoleProfile(value);
         StatusMessage = $"Active role switched to: {value}";
+    }
+
+    [RelayCommand]
+    private void AddCustomRole()
+    {
+        var role = CustomRoleText.Trim();
+        if (string.IsNullOrWhiteSpace(role))
+            return;
+
+        var existing = AvailableRoleProfiles.FirstOrDefault(r =>
+            string.Equals(r, role, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is null)
+        {
+            AvailableRoleProfiles.Add(role);
+            existing = role;
+        }
+
+        SelectedRoleProfile = existing;
+        CustomRoleText = string.Empty;
+        StatusMessage = $"Active role set to: {existing}";
+    }
+
+    [RelayCommand]
+    private void ToggleSettings()
+    {
+        if (!IsSettingsOpen)
+        {
+            var current = _aiSettingsService.GetSettings();
+            OllamaEndpointText = current.Endpoint;
+            OllamaModelText = current.ChatModel;
+            ErrorMessage = null;
+        }
+
+        IsSettingsOpen = !IsSettingsOpen;
+    }
+
+    [RelayCommand]
+    private async Task SaveAiSettingsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            ErrorMessage = null;
+            await _aiSettingsService.UpdateOllamaSettingsAsync(
+                OllamaEndpointText,
+                OllamaModelText,
+                cancellationToken);
+
+            IsSettingsOpen = false;
+            await CheckSystemHealthAsync(cancellationToken);
+            StatusMessage = $"Saved Ollama settings ({OllamaModelText} @ {OllamaEndpointText}).";
+        }
+        catch (ArgumentException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save AI settings.");
+            ErrorMessage = "Unable to save AI settings.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CheckSystemHealthAsync(CancellationToken cancellationToken)
+    {
+        SystemStatusText = "CHECKING...";
+        SystemStatusDetails = "Checking Ollama connection and model availability...";
+
+        var health = await _aiSettingsService.CheckHealthAsync(cancellationToken);
+        IsSystemHealthy = health.IsHealthy;
+        SystemStatusText = health.StatusLabel;
+        SystemStatusDetails = health.Details;
     }
 
     partial void OnSelectedChatTurnChanged(ChatTurnViewModel? value)
@@ -335,7 +441,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void ApplySelectedRoleProfile(string role)
     {
         var roles = string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase)
-            ? new[] { "Admin", "HR", "Finance", "Engineering", "Employee" }
+            ? new[] { "Admin", "Student", "HR", "Finance", "Engineering", "Employee" }
             : new[] { role };
 
         _userContextProvider.SetCurrentUser(new UserContext(

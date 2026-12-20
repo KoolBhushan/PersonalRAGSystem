@@ -129,4 +129,20 @@
         <Setter Property="Background" Value="{StaticResource UserBubbleBrush}" />
     </Style>
 
+    <!-- System Health Pill Styles -->
+    <Style Selector="Button.StatusPill">
+        <Setter Property="Background" Value="#331B24" />
+        <Setter Property="BorderBrush" Value="#6E283A" />
+        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.StatusPill.healthy">
+        <Setter Property="Background" Value="#132E32" />
+        <Setter Property="BorderBrush" Value="#1E4D48" />
+        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+    </Style>
+
 </Styles>

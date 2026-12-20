@@ -1,3 +1,4 @@
+using PersonalRAGSystem.Application.Abstractions.AI;
 using PersonalRAGSystem.Application.Abstractions.Security;
 using PersonalRAGSystem.Application.Features.Chat.Commands;
 using PersonalRAGSystem.Application.Features.Chat.Dtos;
@@ -80,9 +81,29 @@ public sealed class MainWindowViewModelTests
 
     private sealed class FakeUserContextProvider : IUserContextProvider
     {
-        private UserContext _user = new("u1", "Default", ["Employee"]);
+        private UserContext _user = new("u1", "Default", ["Student"]);
         public UserContext GetCurrentUser() => _user;
         public void SetCurrentUser(UserContext userContext) => _user = userContext;
+    }
+
+    private sealed class FakeAiHealthAndSettingsService : IAiHealthAndSettingsService
+    {
+        public AiRuntimeSettings Settings { get; private set; } = new("Ollama", "http://localhost:11434", "qwen3.5:4b");
+        public AiHealthStatus NextHealthStatus { get; set; } = new(true, "SYSTEM OK", "Ollama connected.");
+
+        public AiRuntimeSettings GetSettings() => Settings;
+
+        public Task UpdateOllamaSettingsAsync(string endpoint, string chatModel, CancellationToken cancellationToken)
+        {
+            if (!Uri.TryCreate(endpoint, UriKind.Absolute, out _))
+                throw new ArgumentException("Invalid URL.", nameof(endpoint));
+
+            Settings = new AiRuntimeSettings("Ollama", endpoint.TrimEnd('/'), chatModel.Trim());
+            return Task.CompletedTask;
+        }
+
+        public Task<AiHealthStatus> CheckHealthAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(NextHealthStatus);
     }
 
     [Fact]
@@ -104,6 +125,7 @@ public sealed class MainWindowViewModelTests
             runner,
             new FakeFileDialogService(),
             new FakeUserContextProvider(),
+            new FakeAiHealthAndSettingsService(),
             NullLogger<MainWindowViewModel>.Instance);
 
         vm.QuestionText = "How do I connect to VPN?";
@@ -128,6 +150,7 @@ public sealed class MainWindowViewModelTests
             runner,
             new FakeFileDialogService(),
             new FakeUserContextProvider(),
+            new FakeAiHealthAndSettingsService(),
             NullLogger<MainWindowViewModel>.Instance);
 
         vm.QuestionText = "Test failure";
@@ -147,6 +170,7 @@ public sealed class MainWindowViewModelTests
             runner,
             new FakeFileDialogService(Path.Combine("docs", "policy.md")),
             userProvider,
+            new FakeAiHealthAndSettingsService(),
             NullLogger<MainWindowViewModel>.Instance);
 
         vm.SelectedRoleProfile = "HR";
@@ -168,6 +192,7 @@ public sealed class MainWindowViewModelTests
             runner,
             new FakeFileDialogService(Path.Combine("docs", "a.md"), Path.Combine("docs", "b.pdf"), Path.Combine("docs", "c.json")),
             new FakeUserContextProvider(),
+            new FakeAiHealthAndSettingsService(),
             NullLogger<MainWindowViewModel>.Instance);
 
         await vm.UploadDocumentCommand.ExecuteAsync(null);
@@ -175,5 +200,50 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(3, vm.Documents.Count);
         Assert.Contains("Indexed 3 document(s)", vm.StatusMessage);
         Assert.Null(vm.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task StudentIsDefaultRole_AndAddCustomRole_HealthCheck_AndSettingsWork()
+    {
+        var aiService = new FakeAiHealthAndSettingsService
+        {
+            NextHealthStatus = new AiHealthStatus(false, "MODEL MISSING", "Model not found.")
+        };
+
+        var vm = new MainWindowViewModel(
+            new FakeApplicationRunner(),
+            new FakeFileDialogService(),
+            new FakeUserContextProvider(),
+            aiService,
+            NullLogger<MainWindowViewModel>.Instance);
+
+        Assert.Equal("Student", vm.SelectedRoleProfile);
+        Assert.Contains("Student", vm.AvailableRoleProfiles);
+
+        // Add custom role
+        vm.CustomRoleText = "Researcher";
+        vm.AddCustomRoleCommand.Execute(null);
+        Assert.Equal("Researcher", vm.SelectedRoleProfile);
+        Assert.Contains("Researcher", vm.AvailableRoleProfiles);
+        Assert.Equal(string.Empty, vm.CustomRoleText);
+
+        // Health check unhealthy -> not SYSTEM OK
+        await vm.CheckSystemHealthCommand.ExecuteAsync(null);
+        Assert.False(vm.IsSystemHealthy);
+        Assert.Equal("MODEL MISSING", vm.SystemStatusText);
+
+        // Save settings and become healthy
+        aiService.NextHealthStatus = new AiHealthStatus(true, "SYSTEM OK", "Connected.");
+        vm.ToggleSettingsCommand.Execute(null);
+        Assert.True(vm.IsSettingsOpen);
+
+        vm.OllamaEndpointText = "http://127.0.0.1:11434";
+        vm.OllamaModelText = "llama3.2";
+        await vm.SaveAiSettingsCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsSettingsOpen);
+        Assert.True(vm.IsSystemHealthy);
+        Assert.Equal("SYSTEM OK", vm.SystemStatusText);
+        Assert.Equal("llama3.2", aiService.GetSettings().ChatModel);
     }
 }

@@ -10,6 +10,7 @@
         x:Class="PersonalRAGSystem.Presentation.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Personal RAG System"
+        Icon="avares://PersonalRAGSystem.Presentation.Desktop/Assets/app-icon.png"
         Width="1320"
         Height="800"
         MinWidth="980"
@@ -18,7 +19,7 @@
         Foreground="{StaticResource TextPrimaryBrush}"
         WindowStartupLocation="CenterScreen">
 
-    <Grid Margin="14" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid Margin="14" RowDefinitions="Auto,Auto,Auto,*,Auto">
 
         <!-- Top Header Bar -->
         <Border Grid.Row="0" Classes="TileCard" Margin="0,0,0,10" Padding="16,12">
@@ -28,21 +29,22 @@
                                FontSize="18"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center" />
-                    <Border Background="#132E32"
-                            BorderBrush="#1E4D48"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="10,4"
+                    <Button Classes="StatusPill"
+                            Classes.healthy="{Binding IsSystemHealthy}"
+                            Command="{Binding CheckSystemHealthCommand}"
+                            ToolTip.Tip="{Binding SystemStatusDetails}"
                             VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <Ellipse Width="7" Height="7" Fill="{StaticResource SuccessBrush}" VerticalAlignment="Center" />
-                            <TextBlock Text="SYSTEM OK"
+                            <Ellipse Width="7"
+                                     Height="7"
+                                     Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding SystemStatusText}"
                                        FontSize="10"
                                        FontWeight="SemiBold"
-                                       Foreground="{StaticResource SuccessBrush}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
-                    </Border>
+                    </Button>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
@@ -51,17 +53,79 @@
                                FontSize="12"
                                Foreground="{StaticResource TextMutedBrush}"
                                FontWeight="SemiBold" />
-                    <ComboBox Width="150"
+                    <ComboBox Width="135"
                               Classes="MidnightCombo"
                               AutomationProperties.AutomationId="RoleProfileComboBox"
                               ItemsSource="{Binding AvailableRoleProfiles}"
                               SelectedItem="{Binding SelectedRoleProfile}" />
+                    <TextBox Width="125"
+                             Classes="MidnightInput"
+                             Watermark="Custom role..."
+                             Text="{Binding CustomRoleText, Mode=TwoWay}"
+                             AutomationProperties.AutomationId="CustomRoleTextBox">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding AddCustomRoleCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Content="+ Add"
+                            Classes="SecondaryAction"
+                            Foreground="{StaticResource UploadAccentBrush}"
+                            AutomationProperties.AutomationId="AddCustomRoleButton"
+                            Command="{Binding AddCustomRoleCommand}" />
+                    <Button Content="Settings"
+                            Classes="SecondaryAction"
+                            Foreground="{StaticResource CitationTitleBrush}"
+                            AutomationProperties.AutomationId="SettingsButton"
+                            Command="{Binding ToggleSettingsCommand}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
+        <!-- Collapsible Ollama Settings Panel -->
+        <Border Grid.Row="1"
+                Classes="TileCard"
+                Margin="0,0,0,10"
+                Padding="16,12"
+                IsVisible="{Binding IsSettingsOpen}">
+            <Grid ColumnDefinitions="*,12,*,12,Auto,8,Auto" RowDefinitions="Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.Column="0"
+                           Text="Ollama URL"
+                           FontSize="11"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,4" />
+                <TextBox Grid.Row="1" Grid.Column="0"
+                         Classes="MidnightInput"
+                         Watermark="http://localhost:11434"
+                         Text="{Binding OllamaEndpointText, Mode=TwoWay}"
+                         AutomationProperties.AutomationId="OllamaEndpointTextBox" />
+
+                <TextBlock Grid.Row="0" Grid.Column="2"
+                           Text="Ollama Model Name"
+                           FontSize="11"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,0,0,4" />
+                <TextBox Grid.Row="1" Grid.Column="2"
+                         Classes="MidnightInput"
+                         Watermark="qwen3.5:4b"
+                         Text="{Binding OllamaModelText, Mode=TwoWay}"
+                         AutomationProperties.AutomationId="OllamaModelTextBox" />
+
+                <Button Grid.Row="1" Grid.Column="4"
+                        Content="Save &amp; Check"
+                        Classes="SecondaryAction"
+                        Foreground="{StaticResource SuccessBrush}"
+                        AutomationProperties.AutomationId="SaveAiSettingsButton"
+                        Command="{Binding SaveAiSettingsCommand}" />
+
+                <Button Grid.Row="1" Grid.Column="6"
+                        Content="Cancel"
+                        Classes="SecondaryAction"
+                        Command="{Binding ToggleSettingsCommand}" />
+            </Grid>
+        </Border>
+
         <!-- Dashboard KPI Tiles Row -->
-        <Grid Grid.Row="1" Margin="0,0,0,10" ColumnDefinitions="*,10,*,10,*">
+        <Grid Grid.Row="2" Margin="0,0,0,10" ColumnDefinitions="*,10,*,10,*">
 
             <!-- KPI Tile 1: Indexed Documents -->
             <Border Grid.Column="0" Classes="TileCard" Padding="16,12">
@@ -156,7 +220,7 @@
         </Grid>
 
         <!-- Main 3-Column Workspace -->
-        <Grid Grid.Row="2" ColumnDefinitions="330,8,*,8,350">
+        <Grid Grid.Row="3" ColumnDefinitions="330,8,*,8,350">
 
             <!-- Left Column: Knowledge Library -->
             <Border Grid.Column="0" Classes="TileCard" Padding="12">
@@ -349,7 +413,7 @@
         </Grid>
 
         <!-- Bottom Status & Error Bar -->
-        <Border Grid.Row="3" Classes="TileCard" Margin="0,10,0,0" Padding="12,8">
+        <Border Grid.Row="4" Classes="TileCard" Margin="0,10,0,0" Padding="12,8">
             <DockPanel LastChildFill="True">
                 <ProgressBar DockPanel.Dock="Right"
                              Width="120"

@@ -116,13 +116,13 @@ Prebuilt self-contained **installers** and portable archives for **Windows**, **
 
 | Platform | Architecture | Native Installer | Portable Archive |
 | :--- | :--- | :--- | :--- |
-| **Windows** | `win-x64` | `PersonalRAGSystem-win-x64-Setup.exe` | `PersonalRAGSystem-win-x64.zip` |
-| **Linux** (Debian/Ubuntu) | `linux-x64` | `PersonalRAGSystem-linux-x64.deb` | `PersonalRAGSystem-linux-x64.tar.gz` |
-| **macOS** (Apple Silicon) | `osx-arm64` | `PersonalRAGSystem-osx-arm64.dmg` | `PersonalRAGSystem-osx-arm64.tar.gz` |
+| **Windows** | `win-x64` | `PersonalRAGSystem-<version>-win-x64-Setup.exe` | `PersonalRAGSystem-<version>-win-x64.zip` |
+| **Linux** (Debian/Ubuntu) | `linux-x64` | `PersonalRAGSystem-<version>-linux-x64.deb` | `PersonalRAGSystem-<version>-linux-x64.tar.gz` |
+| **macOS** (Apple Silicon) | `osx-arm64` | `PersonalRAGSystem-<version>-osx-arm64.dmg` | `PersonalRAGSystem-<version>-osx-arm64.tar.gz` |
 
-- **Windows**: Run `PersonalRAGSystem-win-x64-Setup.exe` (no admin rights required).
-- **Linux (Ubuntu/Debian)**: `sudo apt install ./PersonalRAGSystem-linux-x64.deb` then launch **Personal RAG System** from your app menu or run `personalragsystem`.
-- **macOS**: Open `PersonalRAGSystem-osx-arm64.dmg` and drag `PersonalRAGSystem.app` into **Applications**.
+- **Windows**: Run `PersonalRAGSystem-<version>-win-x64-Setup.exe` (no admin rights required).
+- **Linux (Ubuntu/Debian)**: `sudo apt install ./PersonalRAGSystem-<version>-linux-x64.deb` then launch **Personal RAG System** from your app menu or run `personalragsystem`.
+- **macOS**: Open `PersonalRAGSystem-<version>-osx-arm64.dmg` and drag `PersonalRAGSystem.app` into **Applications**.
 
 ---
 

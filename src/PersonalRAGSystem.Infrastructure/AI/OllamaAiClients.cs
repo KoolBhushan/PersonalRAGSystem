@@ -67,13 +67,19 @@ public sealed class OllamaEmbeddingGenerator : IEmbeddingGenerator<string, Embed
 public sealed class OllamaChatClient : IChatClient
 {
     private readonly HttpClient _httpClient;
-    private readonly string _model;
+    private readonly Func<(string Endpoint, string Model)> _settingsAccessor;
 
     public OllamaChatClient(HttpClient httpClient, string model)
+        : this(httpClient, () => (httpClient.BaseAddress?.ToString().TrimEnd('/') ?? "http://localhost:11434", model))
+    {
+    }
+
+    public OllamaChatClient(HttpClient httpClient, Func<(string Endpoint, string Model)> settingsAccessor)
     {
         _httpClient = httpClient;
-        _model = model;
-        Metadata = new ChatClientMetadata("Ollama", httpClient.BaseAddress, model);
+        _settingsAccessor = settingsAccessor;
+        var initial = settingsAccessor();
+        Metadata = new ChatClientMetadata("Ollama", Uri.TryCreate(initial.Endpoint, UriKind.Absolute, out var u) ? u : httpClient.BaseAddress, initial.Model);
     }
 
     public ChatClientMetadata Metadata { get; }
@@ -83,13 +89,15 @@ public sealed class OllamaChatClient : IChatClient
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        var (endpoint, model) = _settingsAccessor();
         var ollamaMessages = messages
             .Select(m => new OllamaChatMessage(m.Role.Value, m.Text ?? string.Empty))
             .ToArray();
 
+        var chatUri = new Uri($"{endpoint.TrimEnd('/')}/api/chat");
         var response = await _httpClient.PostAsJsonAsync(
-            "/api/chat",
-            new OllamaChatRequest(_model, ollamaMessages, Stream: false, Think: false),
+            chatUri,
+            new OllamaChatRequest(model, ollamaMessages, Stream: false, Think: false),
             cancellationToken);
 
         response.EnsureSuccessStatusCode();
@@ -100,7 +108,7 @@ public sealed class OllamaChatClient : IChatClient
         var content = StripThinkBlocks(payload.Message?.Content ?? string.Empty);
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, content))
         {
-            ModelId = payload.Model ?? _model,
+            ModelId = payload.Model ?? model,
             Usage = new UsageDetails
             {
                 InputTokenCount = payload.PromptEvalCount,

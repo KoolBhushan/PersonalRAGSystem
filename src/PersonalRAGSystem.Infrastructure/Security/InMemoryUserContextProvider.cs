@@ -9,7 +9,7 @@ namespace PersonalRAGSystem.Infrastructure.Security;
 public sealed class InMemoryUserContextProvider : IUserContextProvider
 {
     private readonly Lock _lock = new();
-    private UserContext _currentUser = new("employee-1", "Standard Employee", ["Employee"]);
+    private UserContext _currentUser = new("student-1", "Student User", ["Student"]);
 
     public UserContext GetCurrentUser()
     {

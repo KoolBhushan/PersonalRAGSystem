@@ -51,6 +51,14 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(aiOptions.RequestTimeoutSeconds);
         });
 
+        services.AddHttpClient("AiHealthClient", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+        });
+
+        services.AddSingleton<RuntimeAiHealthAndSettingsService>();
+        services.AddSingleton<IAiHealthAndSettingsService>(sp => sp.GetRequiredService<RuntimeAiHealthAndSettingsService>());
+
         services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(sp =>
         {
             var aiOptions = sp.GetRequiredService<IOptions<AiOptions>>().Value;
@@ -71,11 +79,19 @@ public static class DependencyInjection
         {
             var aiOptions = sp.GetRequiredService<IOptions<AiOptions>>().Value;
             var httpFactory = sp.GetRequiredService<IHttpClientFactory>();
+            var runtimeSettings = sp.GetRequiredService<RuntimeAiHealthAndSettingsService>();
+            var current = runtimeSettings.GetSettings();
 
-            return aiOptions.Provider.ToLowerInvariant() switch
+            return current.Provider.ToLowerInvariant() switch
             {
-                "ollama" => new OllamaChatClient(httpFactory.CreateClient("AiHttpClient"), aiOptions.ChatModel),
-                "openaicompatible" => new OpenAICompatibleChatClient(httpFactory.CreateClient("AiHttpClient"), aiOptions.ChatModel, aiOptions.ApiKey),
+                "ollama" => new OllamaChatClient(
+                    httpFactory.CreateClient("AiHttpClient"),
+                    () =>
+                    {
+                        var s = runtimeSettings.GetSettings();
+                        return (s.Endpoint, s.ChatModel);
+                    }),
+                "openaicompatible" => new OpenAICompatibleChatClient(httpFactory.CreateClient("AiHttpClient"), current.ChatModel, aiOptions.ApiKey),
                 _ => new DeterministicGroundedChatClient()
             };
         });

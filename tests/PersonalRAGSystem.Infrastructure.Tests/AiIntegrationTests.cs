@@ -1,9 +1,12 @@
+using System.Net;
+using System.Text;
 using PersonalRAGSystem.Application.Abstractions.AI;
 using PersonalRAGSystem.Application.Features.Chat.Commands;
 using PersonalRAGSystem.Application.Features.Documents.Commands;
 using PersonalRAGSystem.Domain.ValueObjects;
 using PersonalRAGSystem.Infrastructure.AI;
 using PersonalRAGSystem.Infrastructure.Ingestion;
+using PersonalRAGSystem.Infrastructure.Options;
 using PersonalRAGSystem.Infrastructure.Persistence;
 using PersonalRAGSystem.Infrastructure.Persistence.Repositories;
 using PersonalRAGSystem.Infrastructure.Security;
@@ -12,6 +15,7 @@ using PersonalRAGSystem.Infrastructure.VectorStore;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace PersonalRAGSystem.Infrastructure.Tests;
 
@@ -117,5 +121,58 @@ public sealed class AiIntegrationTests : IDisposable
             if (File.Exists(tempFile))
                 File.Delete(tempFile);
         }
+    }
+
+    [Fact]
+    public async Task RuntimeAiHealthAndSettingsService_ChecksOllamaTags_AndPersistsSettings()
+    {
+        var tempSettings = Path.Combine(Path.GetTempPath(), $"eka_ai_settings_{Guid.NewGuid():N}.json");
+        try
+        {
+            var handler = new StubHttpMessageHandler
+            {
+                OnSend = _ => new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        """{"models":[{"name":"qwen3.5:4b"}]}""",
+                        Encoding.UTF8,
+                        "application/json")
+                }
+            };
+
+            var factory = new SingleHttpClientFactory(new HttpClient(handler));
+            var service = new RuntimeAiHealthAndSettingsService(
+                Microsoft.Extensions.Options.Options.Create(new AiOptions { Provider = "Ollama", Endpoint = "http://localhost:11434", ChatModel = "qwen3.5:4b" }),
+                factory,
+                tempSettings);
+
+            var ok = await service.CheckHealthAsync(CancellationToken.None);
+            Assert.True(ok.IsHealthy);
+            Assert.Equal("SYSTEM OK", ok.StatusLabel);
+
+            await service.UpdateOllamaSettingsAsync("http://localhost:11434", "missing-model", CancellationToken.None);
+            var missing = await service.CheckHealthAsync(CancellationToken.None);
+            Assert.False(missing.IsHealthy);
+            Assert.Equal("MODEL MISSING", missing.StatusLabel);
+            Assert.True(File.Exists(tempSettings));
+        }
+        finally
+        {
+            if (File.Exists(tempSettings))
+                File.Delete(tempSettings);
+        }
+    }
+
+    private sealed class StubHttpMessageHandler : HttpMessageHandler
+    {
+        public Func<HttpRequestMessage, HttpResponseMessage>? OnSend { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(OnSend!(request));
+    }
+
+    private sealed class SingleHttpClientFactory(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
     }
 }

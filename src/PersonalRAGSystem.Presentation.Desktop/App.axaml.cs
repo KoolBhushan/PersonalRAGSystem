@@ -53,6 +53,7 @@ public partial class App : Avalonia.Application
             if (mainWindow.DataContext is MainWindowViewModel vm)
             {
                 await vm.LoadDocumentsCommand.ExecuteAsync(null);
+                await vm.CheckSystemHealthCommand.ExecuteAsync(null);
             }
         }
 
