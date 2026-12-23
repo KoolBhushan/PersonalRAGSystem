@@ -130,7 +130,7 @@ Prebuilt self-contained **installers** and portable archives for **Windows**, **
 
 ## Performance Benchmark
 
-Evaluated on a real **73-page (1.78 MB, 1,44,758 chars)** Hugging Face PDF ([`benchmarks/data/dsi(101).pdf`](benchmarks/data/dsi(101).pdf)) using **`Ollama` (`qwen3.5:4b`)** on Windows 11 x64 / .NET 10. Full report: [`BENCHMARK.md`](BENCHMARK.md).
+Evaluated on a real **73-page (1.78 MB, 1,44,758 chars)** external PDF dataset using **`Ollama` (`qwen3.5:4b`)** on Windows 11 x64 / .NET 10. Full report: [`BENCHMARK.md`](BENCHMARK.md). *(The copyrighted PDF itself is not bundled in this repository; `Run-RagBenchmark.ps1` downloads it at runtime when needed.)*
 
 | Metric | `LocalDeterministic` (256-dim Hash) | `Ollama` (`nomic-embed-text`, 768-dim) |
 | :--- | ---: | ---: |
@@ -152,7 +152,7 @@ Reproduce anytime with:
 
 ## Verify Your Setup (5 Sample Questions)
 
-Upload the included sample PDF ([`benchmarks/data/dsi(101).pdf`](benchmarks/data/dsi(101).pdf) — *Machine Learning For Dummies, IBM Limited Edition*) using **Upload Documents...** with your active role (e.g., `Student`), wait for indexing to finish, and ask these 5 questions to verify retrieval, grounding, and refusal behavior:
+Upload your own PDF (for example, a college handbook, policy doc, or study notes — the copyrighted *For Dummies* PDF is not included in this repository) using **Upload Documents...** with your active role (e.g., `Student`), wait for indexing to finish, and ask questions grounded in that document. If you run `./benchmarks/Run-RagBenchmark.ps1`, you can test these 5 sample questions against the downloaded benchmark PDF to verify retrieval, grounding, and refusal behavior:
 
 | # | Sample Question | Expected Grounded Answer |
 | :---: | :--- | :--- |
@@ -172,3 +172,9 @@ Upload the included sample PDF ([`benchmarks/data/dsi(101).pdf`](benchmarks/data
 4. **Streaming Chat with Plain-Markdown Finalization**: Assistant tokens stream live into the chat bubble via `GetStreamingResponseAsync` for Ollama/OpenAI-compatible providers, while citation metadata is attached once completion finishes.
 5. **Simulated Desktop Role Switcher**: `InMemoryUserContextProvider` models role-based access control locally in the desktop session rather than integrating with an external IdP (Entra ID / OIDC).
 6. **Transitive NuGet Audit Warnings (`NU1903`)**: `Microsoft.EntityFrameworkCore.Sqlite` 10.0.1 and `Avalonia` 11.2.5 transitively reference `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 and `Tmds.DBus.Protocol` 0.20.0, which trigger NuGet audit warnings during restore/build.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see [`LICENSE`](LICENSE) for details.

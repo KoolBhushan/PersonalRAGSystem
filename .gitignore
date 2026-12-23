@@ -15,7 +15,6 @@ TestResults/
 # Local sample/dataset files
 /data/
 benchmarks/data/*
-!benchmarks/data/dsi(101).pdf
 
 # OS files
 Thumbs.db
