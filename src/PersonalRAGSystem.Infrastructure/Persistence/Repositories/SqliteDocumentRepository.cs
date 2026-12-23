@@ -1,5 +1,6 @@
 using PersonalRAGSystem.Application.Abstractions.Persistence;
 using PersonalRAGSystem.Domain.Entities;
+using PersonalRAGSystem.Domain.Enums;
 using PersonalRAGSystem.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,12 @@ public sealed class SqliteDocumentRepository : IDocumentRepository
             .Include(d => d.Chunks)
             .FirstOrDefaultAsync(d => d.SourcePath == sourcePath, cancellationToken);
 
+    public Task<KnowledgeDocument?> GetByContentHashAsync(string contentHash, CancellationToken cancellationToken) =>
+        _dbContext.Documents
+            .Include(d => d.Chunks)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(d => d.ContentHash == contentHash && d.Status == DocumentStatus.Indexed, cancellationToken);
+
     public async Task<IReadOnlyList<KnowledgeDocument>> ListAllAsync(CancellationToken cancellationToken) =>
         await _dbContext.Documents
             .Include(d => d.Chunks)
@@ -36,13 +43,19 @@ public sealed class SqliteDocumentRepository : IDocumentRepository
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        var documents = await _dbContext.Documents
+        var rows = await _dbContext.Documents
             .AsNoTracking()
+            .Where(d => d.Status == DocumentStatus.Indexed)
+            .Select(d => new
+            {
+                d.Id,
+                AllowedRoles = EF.Property<List<string>>(d, "_allowedRoles")
+            })
             .ToListAsync(cancellationToken);
 
-        return documents
-            .Where(d => d.CanBeAccessedBy(user))
-            .Select(d => d.Id)
+        return rows
+            .Where(r => user.HasAccessTo(r.AllowedRoles))
+            .Select(r => r.Id)
             .ToArray();
     }
 

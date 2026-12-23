@@ -5,6 +5,7 @@ using PersonalRAGSystem.Application.Abstractions.Security;
 using PersonalRAGSystem.Application.Abstractions.Time;
 using PersonalRAGSystem.Application.Abstractions.VectorStore;
 using PersonalRAGSystem.Domain.Entities;
+using PersonalRAGSystem.Domain.Enums;
 using PersonalRAGSystem.Domain.ValueObjects;
 
 namespace PersonalRAGSystem.Application.Tests;
@@ -20,12 +21,20 @@ internal sealed class InMemoryDocumentRepository : IDocumentRepository
         Task.FromResult(Store.Values.FirstOrDefault(d =>
             string.Equals(d.SourcePath, sourcePath, StringComparison.OrdinalIgnoreCase)));
 
+    public Task<KnowledgeDocument?> GetByContentHashAsync(string contentHash, CancellationToken cancellationToken) =>
+        Task.FromResult(Store.Values.FirstOrDefault(d =>
+            d.Status == DocumentStatus.Indexed &&
+            string.Equals(d.ContentHash, contentHash, StringComparison.Ordinal)));
+
     public Task<IReadOnlyList<KnowledgeDocument>> ListAllAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<KnowledgeDocument>>(Store.Values.ToArray());
 
     public Task<IReadOnlyList<Guid>> GetAuthorizedDocumentIdsAsync(UserContext user, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Guid>>(
-            Store.Values.Where(d => d.CanBeAccessedBy(user)).Select(d => d.Id).ToArray());
+            Store.Values
+                .Where(d => d.Status == DocumentStatus.Indexed && d.CanBeAccessedBy(user))
+                .Select(d => d.Id)
+                .ToArray());
 
     public Task AddAsync(KnowledgeDocument document, CancellationToken cancellationToken)
     {
@@ -60,6 +69,12 @@ internal sealed class InMemoryVectorStore : IVectorStore
         Records.AddRange(records);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<VectorRecord>> GetByDocumentIdAsync(
+        Guid documentId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<VectorRecord>>(
+            Records.Where(r => r.DocumentId == documentId).ToArray());
 
     public Task DeleteByDocumentIdAsync(Guid documentId, CancellationToken cancellationToken)
     {

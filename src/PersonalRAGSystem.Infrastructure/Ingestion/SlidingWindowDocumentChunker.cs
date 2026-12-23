@@ -45,10 +45,23 @@ public sealed class SlidingWindowDocumentChunker : IDocumentChunker
 
                 if (start + length < text.Length)
                 {
-                    var lastBreak = text.LastIndexOfAny(['\n', '.', ' '], start + length - 1, Math.Min(length, 150));
-                    if (lastBreak > start + (options.MaxCharacters / 2))
+                    var minBreakPos = start + (options.MaxCharacters / 2);
+                    var searchStart = Math.Min(text.Length - 1, start + length - 1);
+                    var searchCount = Math.Min(length, 240);
+
+                    // Prefer paragraph break -> newline -> sentence end -> whitespace
+                    var paraBreak = text.LastIndexOf("\n\n", searchStart, searchCount, StringComparison.Ordinal);
+                    if (paraBreak > minBreakPos)
                     {
-                        length = lastBreak - start + 1;
+                        length = paraBreak - start + 2;
+                    }
+                    else
+                    {
+                        var lastBreak = text.LastIndexOfAny(['\n', '.', '!', '?', ' '], searchStart, searchCount);
+                        if (lastBreak > minBreakPos)
+                        {
+                            length = lastBreak - start + 1;
+                        }
                     }
                 }
 

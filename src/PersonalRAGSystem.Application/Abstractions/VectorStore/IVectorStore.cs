@@ -10,7 +10,9 @@ public sealed record VectorRecord(
     string SectionReference,
     int? PageNumber,
     string Content,
-    float[] Embedding);
+    float[] Embedding,
+    string? EmbeddingConfigKey = null,
+    int EmbeddingDimensions = 0);
 
 /// <summary>
 /// Result returned from hybrid/semantic vector retrieval.
@@ -34,6 +36,10 @@ public interface IVectorStore
         IReadOnlyList<VectorRecord> records,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<VectorRecord>> GetByDocumentIdAsync(
+        Guid documentId,
+        CancellationToken cancellationToken);
+
     Task DeleteByDocumentIdAsync(Guid documentId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -45,5 +51,38 @@ public interface IVectorStore
         IReadOnlyCollection<Guid> allowedDocumentIds,
         int topK,
         double minimumScore,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken) =>
+        SearchAsync(queryText, queryEmbedding, allowedDocumentIds, topK, minimumScore, expectedEmbeddingConfigKey: null, cancellationToken);
+
+    /// <summary>
+    /// Searches within authorized documents while optionally enforcing a matching embedding configuration key.
+    /// </summary>
+    Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
+        string queryText,
+        float[] queryEmbedding,
+        IReadOnlyCollection<Guid> allowedDocumentIds,
+        int topK,
+        double minimumScore,
+        string? expectedEmbeddingConfigKey,
+        CancellationToken cancellationToken) =>
+        SearchAsync(queryText, queryEmbedding, allowedDocumentIds, topK, minimumScore, cancellationToken);
+    /// <summary>
+    /// Searches within authorized documents using configurable retrieval weights, thresholds, metadata filters, and deduplication.
+    /// </summary>
+    Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
+        string queryText,
+        float[] queryEmbedding,
+        IReadOnlyCollection<Guid> allowedDocumentIds,
+        RetrievalOptions options,
+        string? expectedEmbeddingConfigKey,
+        RetrievalMetadataFilter? metadataFilter,
+        CancellationToken cancellationToken) =>
+        SearchAsync(
+            queryText,
+            queryEmbedding,
+            allowedDocumentIds,
+            options.TopK,
+            options.MinimumRelevanceThreshold,
+            expectedEmbeddingConfigKey,
+            cancellationToken);
 }

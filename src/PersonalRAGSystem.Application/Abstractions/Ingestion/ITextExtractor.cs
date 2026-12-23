@@ -18,7 +18,8 @@ public sealed record ExtractedDocument(
     string FileName,
     DocumentFormat Format,
     string ContentHash,
-    IReadOnlyList<ExtractedSegment> Segments);
+    IReadOnlyList<ExtractedSegment> Segments,
+    string? Author = null);
 
 /// <summary>
 /// Extracts structured text segments and metadata from supported document formats.

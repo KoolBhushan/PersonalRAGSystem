@@ -20,6 +20,10 @@ internal sealed class KnowledgeDocumentConfiguration : IEntityTypeConfiguration<
 
         builder.Property(d => d.ContentHash).HasMaxLength(128).IsRequired();
         builder.Property(d => d.FailureReason).HasMaxLength(1000);
+        builder.Property(d => d.EmbeddingProvider).HasMaxLength(100);
+        builder.Property(d => d.EmbeddingModel).HasMaxLength(200);
+        builder.Property(d => d.EmbeddingModelVersion).HasMaxLength(100);
+        builder.Property(d => d.EmbeddingConfigKey).HasMaxLength(350);
 
         var rolesComparer = new ValueComparer<List<string>>(
             (c1, c2) => (c1 ?? new List<string>()).SequenceEqual(c2 ?? new List<string>(), StringComparer.OrdinalIgnoreCase),
@@ -71,6 +75,7 @@ internal sealed class VectorEntryConfiguration : IEntityTypeConfiguration<Vector
         builder.Property(v => v.SectionReference).HasMaxLength(300).IsRequired();
         builder.Property(v => v.Content).IsRequired();
         builder.Property(v => v.EmbeddingBlob).IsRequired();
+        builder.Property(v => v.EmbeddingConfigKey).HasMaxLength(350);
         builder.HasIndex(v => v.DocumentId);
     }
 }

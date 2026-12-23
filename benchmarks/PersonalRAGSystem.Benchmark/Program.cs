@@ -29,6 +29,9 @@ var endpoint = GetArg(args, "--endpoint") ?? "http://localhost:11434";
 var chatModel = GetArg(args, "--model") ?? "qwen3.5:4b";
 var embeddingProvider = GetArg(args, "--embedding-provider") ?? "LocalDeterministic";
 var embeddingModel = GetArg(args, "--embedding-model") ?? "nomic-embed-text";
+var minScore = double.TryParse(GetArg(args, "--min-score"), CultureInfo.InvariantCulture, out var parsedMin)
+    ? parsedMin
+    : (string.Equals(embeddingProvider, "Ollama", StringComparison.OrdinalIgnoreCase) ? 0.28 : 0.20);
 var outMarkdown = GetArg(args, "--out") ?? "BENCHMARK.md";
 var sourceUrl = GetArg(args, "--source-url") ?? "https://huggingface.co/datasets/ajverse/ML-PDFs-RAG";
 
@@ -48,7 +51,8 @@ try
             ["Ai:EmbeddingModel"] = embeddingModel,
             ["Ai:Endpoint"] = endpoint,
             ["Ai:ChatModel"] = chatModel,
-            ["Ai:RequestTimeoutSeconds"] = "120"
+            ["Ai:RequestTimeoutSeconds"] = "120",
+            ["Retrieval:MinimumRelevanceThreshold"] = minScore.ToString(CultureInfo.InvariantCulture)
         })
         .Build();
 
@@ -61,6 +65,10 @@ try
     await sp.InitializeDatabaseAsync();
 
     var healthService = sp.GetRequiredService<IAiHealthAndSettingsService>();
+    if (string.Equals(provider, "Ollama", StringComparison.OrdinalIgnoreCase))
+    {
+        await healthService.UpdateOllamaSettingsAsync(endpoint, chatModel, CancellationToken.None, embeddingProvider, embeddingModel);
+    }
     var health = await healthService.CheckHealthAsync(CancellationToken.None);
 
     if ((string.Equals(provider, "Ollama", StringComparison.OrdinalIgnoreCase) ||
@@ -87,11 +95,13 @@ try
 
         await using var fallbackSp = fallbackServices.BuildServiceProvider();
         await fallbackSp.InitializeDatabaseAsync();
-        await RunBenchmarkAsync(fallbackSp, pdfPath, dbPath, provider, chatModel, embeddingProvider, embeddingModel, sourceUrl, outMarkdown);
+        await fallbackSp.GetRequiredService<IAiHealthAndSettingsService>()
+            .UpdateOllamaSettingsAsync(endpoint, chatModel, CancellationToken.None, "LocalDeterministic", embeddingModel);
+        await RunBenchmarkAsync(fallbackSp, pdfPath, dbPath, provider, chatModel, embeddingProvider, embeddingModel, minScore, sourceUrl, outMarkdown);
         return;
     }
 
-    await RunBenchmarkAsync(sp, pdfPath, dbPath, provider, chatModel, embeddingProvider, embeddingModel, sourceUrl, outMarkdown);
+    await RunBenchmarkAsync(sp, pdfPath, dbPath, provider, chatModel, embeddingProvider, embeddingModel, minScore, sourceUrl, outMarkdown);
 }
 finally
 {
@@ -126,6 +136,7 @@ static async Task RunBenchmarkAsync(
     string chatModel,
     string embeddingProvider,
     string embeddingModel,
+    double minScore,
     string sourceUrl,
     string outMarkdown)
 {
@@ -198,7 +209,7 @@ static async Task RunBenchmarkAsync(
         await using (var scope = sp.CreateAsyncScope())
         {
             var askUseCase = scope.ServiceProvider.GetRequiredService<AskQuestionUseCase>();
-            response = await askUseCase.ExecuteAsync(new AskQuestionCommand(question), CancellationToken.None);
+            response = await askUseCase.ExecuteAsync(new AskQuestionCommand(question, MinimumScore: minScore), CancellationToken.None);
         }
         swQuery.Stop();
 

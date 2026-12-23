@@ -5,23 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace PersonalRAGSystem.Infrastructure.VectorStore;
 
 /// <summary>
-/// SQLite-backed hybrid vector + keyword store with pre-retrieval document-level access filtering.
+/// SQLite-backed hybrid vector + keyword store with pre-retrieval document-level access filtering,
+/// configurable weights/thresholds, metadata filtering, and near-duplicate chunk deduplication.
 /// </summary>
 public sealed class SqliteHybridVectorStore : IVectorStore
 {
-    private static readonly char[] TokenSeparators =
-        [' ', '\r', '\n', '\t', '.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '{', '}', '"', '\'', '-', '_', '/'];
-
-    private static readonly HashSet<string> StopWords = new(StringComparer.Ordinal)
-    {
-        "a", "an", "and", "are", "as", "at", "be", "by", "can", "could", "did", "do", "does",
-        "during", "for", "from", "had", "has", "have", "how", "in", "into", "is", "it", "its",
-        "may", "might", "more", "most", "of", "on", "or", "should", "such", "than", "that",
-        "the", "their", "them", "then", "there", "these", "they", "this", "those", "to", "was",
-        "were", "what", "when", "where", "which", "who", "why", "will", "with", "would",
-        "additional", "between", "about", "after", "before", "also", "been", "being"
-    };
-
     private readonly KnowledgeDbContext _dbContext;
 
     public SqliteHybridVectorStore(KnowledgeDbContext dbContext)
@@ -49,11 +37,36 @@ public sealed class SqliteHybridVectorStore : IVectorStore
             SectionReference = r.SectionReference,
             PageNumber = r.PageNumber,
             Content = r.Content,
-            EmbeddingBlob = SerializeEmbedding(r.Embedding)
+            EmbeddingBlob = SerializeEmbedding(r.Embedding),
+            EmbeddingConfigKey = r.EmbeddingConfigKey,
+            EmbeddingDimensions = r.EmbeddingDimensions > 0 ? r.EmbeddingDimensions : r.Embedding.Length
         }).ToArray();
 
         await _dbContext.VectorEntries.AddRangeAsync(entities, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<VectorRecord>> GetByDocumentIdAsync(
+        Guid documentId,
+        CancellationToken cancellationToken)
+    {
+        var entries = await _dbContext.VectorEntries
+            .AsNoTracking()
+            .Where(v => v.DocumentId == documentId)
+            .ToListAsync(cancellationToken);
+
+        return entries
+            .Select(e => new VectorRecord(
+                e.ChunkId,
+                e.DocumentId,
+                e.DocumentTitle,
+                e.SectionReference,
+                e.PageNumber,
+                e.Content,
+                DeserializeEmbedding(e.EmbeddingBlob),
+                e.EmbeddingConfigKey,
+                e.EmbeddingDimensions))
+            .ToArray();
     }
 
     public async Task DeleteByDocumentIdAsync(Guid documentId, CancellationToken cancellationToken)
@@ -69,26 +82,88 @@ public sealed class SqliteHybridVectorStore : IVectorStore
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
+    public Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
         string queryText,
         float[] queryEmbedding,
         IReadOnlyCollection<Guid> allowedDocumentIds,
         int topK,
         double minimumScore,
+        CancellationToken cancellationToken) =>
+        SearchAsync(queryText, queryEmbedding, allowedDocumentIds, topK, minimumScore, expectedEmbeddingConfigKey: null, cancellationToken);
+
+    public Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
+        string queryText,
+        float[] queryEmbedding,
+        IReadOnlyCollection<Guid> allowedDocumentIds,
+        int topK,
+        double minimumScore,
+        string? expectedEmbeddingConfigKey,
+        CancellationToken cancellationToken) =>
+        SearchAsync(
+            queryText,
+            queryEmbedding,
+            allowedDocumentIds,
+            new RetrievalOptions
+            {
+                TopK = topK,
+                MinimumRelevanceThreshold = minimumScore
+            },
+            expectedEmbeddingConfigKey,
+            metadataFilter: null,
+            cancellationToken);
+
+    public async Task<IReadOnlyList<VectorSearchResult>> SearchAsync(
+        string queryText,
+        float[] queryEmbedding,
+        IReadOnlyCollection<Guid> allowedDocumentIds,
+        RetrievalOptions options,
+        string? expectedEmbeddingConfigKey,
+        RetrievalMetadataFilter? metadataFilter,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(queryEmbedding);
         ArgumentNullException.ThrowIfNull(allowedDocumentIds);
+        ArgumentNullException.ThrowIfNull(options);
 
-        if (allowedDocumentIds.Count == 0 || topK <= 0)
+        var topK = Math.Clamp(options.TopK, 1, 50);
+        if (allowedDocumentIds.Count == 0)
             return [];
 
         var allowedSet = allowedDocumentIds.ToHashSet();
-        var queryTerms = Tokenize(queryText);
+        var normalizedQuery = QueryTextProcessor.NormalizeText(queryText);
+        var queryTerms = QueryTextProcessor.Tokenize(queryText);
 
         var baseQuery = _dbContext.VectorEntries
             .AsNoTracking()
-            .Where(v => allowedSet.Contains(v.DocumentId));
+            .Where(v => allowedSet.Contains(v.DocumentId))
+            .Where(v => v.EmbeddingDimensions == 0 || v.EmbeddingDimensions == queryEmbedding.Length);
+
+        if (!string.IsNullOrWhiteSpace(expectedEmbeddingConfigKey))
+        {
+            baseQuery = baseQuery.Where(v =>
+                v.EmbeddingConfigKey == null ||
+                v.EmbeddingConfigKey == expectedEmbeddingConfigKey);
+        }
+
+        if (metadataFilter is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(metadataFilter.DocumentTitleContains))
+            {
+                var docPattern = $"%{metadataFilter.DocumentTitleContains.Trim()}%";
+                baseQuery = baseQuery.Where(v => EF.Functions.Like(v.DocumentTitle, docPattern));
+            }
+
+            if (!string.IsNullOrWhiteSpace(metadataFilter.SectionContains))
+            {
+                var secPattern = $"%{metadataFilter.SectionContains.Trim()}%";
+                baseQuery = baseQuery.Where(v => EF.Functions.Like(v.SectionReference, secPattern));
+            }
+
+            if (metadataFilter.PageNumber is > 0)
+            {
+                baseQuery = baseQuery.Where(v => v.PageNumber == metadataFilter.PageNumber);
+            }
+        }
 
         List<VectorEntryEntity> candidates = [];
         var totalCount = await baseQuery.CountAsync(cancellationToken);
@@ -123,13 +198,22 @@ public sealed class SqliteHybridVectorStore : IVectorStore
         if (candidates.Count == 0)
             return [];
 
-        var scored = candidates
+        var (vecWeight, keyWeight) = options.GetNormalizedWeights();
+
+        var ranked = candidates
             .Select(entry =>
             {
                 var entryVector = DeserializeEmbedding(entry.EmbeddingBlob);
+                if (entryVector.Length != queryEmbedding.Length)
+                    return null;
+
                 var semanticScore = ComputeCosineSimilarity(queryEmbedding, entryVector);
-                var keywordScore = ComputeKeywordOverlap(queryTerms, entry.Content);
-                var hybridScore = (0.45 * semanticScore) + (0.55 * keywordScore);
+                var keywordScore = QueryTextProcessor.ComputeKeywordScore(
+                    normalizedQuery,
+                    queryTerms,
+                    entry.Content,
+                    options.ExactPhraseBoost);
+                var hybridScore = (vecWeight * semanticScore) + (keyWeight * keywordScore);
 
                 return new VectorSearchResult(
                     entry.ChunkId,
@@ -140,12 +224,36 @@ public sealed class SqliteHybridVectorStore : IVectorStore
                     entry.Content,
                     hybridScore);
             })
-            .Where(r => r.Score >= minimumScore)
+            .Where(r => r is not null && r.Score >= options.MinimumRelevanceThreshold)
+            .Select(r => r!)
             .OrderByDescending(r => r.Score)
-            .Take(topK)
-            .ToArray();
+            .ThenBy(r => r.PageNumber ?? int.MaxValue)
+            .ThenBy(r => r.ChunkId)
+            .ToList();
 
-        return scored;
+        if (!options.DeduplicateNearDuplicates || ranked.Count <= 1)
+            return ranked.Take(topK).ToArray();
+
+        var selected = new List<VectorSearchResult>(topK);
+        var selectedTokens = new List<HashSet<string>>(topK);
+
+        foreach (var item in ranked)
+        {
+            if (selected.Count >= topK)
+                break;
+
+            var itemTokens = QueryTextProcessor.Tokenize(item.Content);
+            var isDuplicate = selectedTokens.Any(existing =>
+                QueryTextProcessor.ComputeJaccardSimilarity(existing, itemTokens) >= options.DuplicateSimilarityThreshold);
+
+            if (!isDuplicate)
+            {
+                selected.Add(item);
+                selectedTokens.Add(itemTokens);
+            }
+        }
+
+        return selected;
     }
 
     private static byte[] SerializeEmbedding(float[] embedding)
@@ -188,27 +296,5 @@ public sealed class SqliteHybridVectorStore : IVectorStore
         return double.IsNaN(cosine) || double.IsInfinity(cosine)
             ? 0.0
             : Math.Clamp(cosine, 0.0, 1.0);
-    }
-
-    private static double ComputeKeywordOverlap(HashSet<string> queryTerms, string content)
-    {
-        if (queryTerms.Count == 0 || string.IsNullOrWhiteSpace(content))
-            return 0.0;
-
-        var contentTerms = Tokenize(content);
-        if (contentTerms.Count == 0)
-            return 0.0;
-
-        var matches = queryTerms.Count(contentTerms.Contains);
-        return (double)matches / queryTerms.Count;
-    }
-
-    private static HashSet<string> Tokenize(string text)
-    {
-        return text
-            .Split(TokenSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(t => t.ToLowerInvariant())
-            .Where(t => t.Length >= 2 && !StopWords.Contains(t))
-            .ToHashSet(StringComparer.Ordinal);
     }
 }

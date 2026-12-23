@@ -61,8 +61,22 @@ public sealed class OllamaEmbeddingGenerator : IEmbeddingGenerator<string, Embed
         return embeddings;
     }
 
-    public object? GetService(Type serviceType, object? serviceKey = null) =>
-        serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+    public object? GetService(Type serviceType, object? serviceKey = null)
+    {
+        if (serviceKey is not null)
+            return null;
+
+        if (serviceType == typeof(EmbeddingGeneratorMetadata))
+        {
+            var (endpoint, model) = _settingsAccessor();
+            return new EmbeddingGeneratorMetadata(
+                "Ollama",
+                Uri.TryCreate(endpoint, UriKind.Absolute, out var u) ? u : _httpClient.BaseAddress,
+                model);
+        }
+
+        return serviceType.IsInstanceOfType(this) ? this : null;
+    }
 
     public void Dispose()
     {
@@ -215,8 +229,22 @@ public sealed class OllamaChatClient : IChatClient
         }
     }
 
-    public object? GetService(Type serviceType, object? serviceKey = null) =>
-        serviceKey is null && serviceType.IsInstanceOfType(this) ? this : null;
+    public object? GetService(Type serviceType, object? serviceKey = null)
+    {
+        if (serviceKey is not null)
+            return null;
+
+        if (serviceType == typeof(EmbeddingGeneratorMetadata))
+        {
+            var (endpoint, model) = _settingsAccessor();
+            return new EmbeddingGeneratorMetadata(
+                "Ollama",
+                Uri.TryCreate(endpoint, UriKind.Absolute, out var u) ? u : _httpClient.BaseAddress,
+                model);
+        }
+
+        return serviceType.IsInstanceOfType(this) ? this : null;
+    }
 
     public void Dispose()
     {

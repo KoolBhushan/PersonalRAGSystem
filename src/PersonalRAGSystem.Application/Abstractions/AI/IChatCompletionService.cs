@@ -9,7 +9,8 @@ public sealed record GroundedContextItem(
     string SectionReference,
     int? PageNumber,
     string Content,
-    double RelevanceScore);
+    double RelevanceScore,
+    Guid ChunkId = default);
 
 /// <summary>
 /// Request for generating a grounded answer from retrieved context.

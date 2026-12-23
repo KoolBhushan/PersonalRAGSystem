@@ -1,10 +1,12 @@
 using PersonalRAGSystem.Application.Abstractions.AI;
+using PersonalRAGSystem.Application.Abstractions.Diagnostics;
 using PersonalRAGSystem.Application.Abstractions.Ingestion;
 using PersonalRAGSystem.Application.Abstractions.Persistence;
 using PersonalRAGSystem.Application.Abstractions.Security;
 using PersonalRAGSystem.Application.Abstractions.Time;
 using PersonalRAGSystem.Application.Abstractions.VectorStore;
 using PersonalRAGSystem.Infrastructure.AI;
+using PersonalRAGSystem.Infrastructure.Diagnostics;
 using PersonalRAGSystem.Infrastructure.Ingestion;
 using PersonalRAGSystem.Infrastructure.Options;
 using PersonalRAGSystem.Infrastructure.Persistence;
@@ -34,6 +36,16 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(StorageOptions.SectionName))
             .Validate(o => !string.IsNullOrWhiteSpace(o.ConnectionString), "Storage ConnectionString is required.")
             .ValidateOnStart();
+
+        services.AddOptions<RetrievalOptions>()
+            .Bind(configuration.GetSection(RetrievalOptions.SectionName));
+
+        services.AddOptions<ChunkingSettings>()
+            .Bind(configuration.GetSection(ChunkingSettings.SectionName))
+            .Validate(o => o.MaxCharacters >= 100 && o.OverlapCharacters >= 0 && o.OverlapCharacters < o.MaxCharacters,
+                "Invalid Chunking configuration.");
+
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<ChunkingSettings>>().Value.ToDomainOptions());
 
         services.AddOptions<AiOptions>()
             .Bind(configuration.GetSection(AiOptions.SectionName))
@@ -113,7 +125,10 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IDocumentRepository, SqliteDocumentRepository>();
+        services.AddScoped<IConversationRepository, SqliteConversationRepository>();
         services.AddScoped<IVectorStore, SqliteHybridVectorStore>();
+        services.AddScoped<IUnitOfWork, SqliteUnitOfWork>();
+        services.AddScoped<IDocumentAuthorizationService, DocumentAuthorizationService>();
 
         services.AddSingleton<ITextExtractor, PlainTextAndMarkdownExtractor>();
         services.AddSingleton<ITextExtractor, PdfTextExtractor>();
@@ -124,6 +139,7 @@ public static class DependencyInjection
         services.AddSingleton<IUserContextProvider, InMemoryUserContextProvider>();
         services.AddSingleton<IRoleCatalogService, FileRoleCatalogService>();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddSingleton<IRagDiagnosticsSink, StructuredRagDiagnosticsSink>();
 
         return services;
     }
@@ -137,9 +153,99 @@ public static class DependencyInjection
         await using var scope = serviceProvider.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<KnowledgeDbContext>();
         await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+        await EnsureSchemaUpToDateAsync(dbContext, cancellationToken);
 
         // Warm up EF Core SQLite query plan & connection pool so the first user query is fast.
         _ = await dbContext.Documents.AsNoTracking().CountAsync(cancellationToken);
+    }
+
+    private static async Task EnsureSchemaUpToDateAsync(
+        KnowledgeDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        var documentColumns = await GetTableColumnsAsync(dbContext, "Documents", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "EmbeddingProvider", "TEXT NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "EmbeddingModel", "TEXT NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "EmbeddingModelVersion", "TEXT NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "EmbeddingDimensions", "INTEGER NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "EmbeddingConfigKey", "TEXT NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, documentColumns, "Documents", "RequiresReindex", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+
+        var vectorColumns = await GetTableColumnsAsync(dbContext, "VectorEntries", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, vectorColumns, "VectorEntries", "EmbeddingConfigKey", "TEXT NULL", cancellationToken);
+        await AddColumnIfMissingAsync(dbContext, vectorColumns, "VectorEntries", "EmbeddingDimensions", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+
+        await dbContext.Database.ExecuteSqlRawAsync(
+            """
+            CREATE TABLE IF NOT EXISTS "Conversations" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_Conversations" PRIMARY KEY,
+                "UserId" TEXT NOT NULL,
+                "Title" TEXT NOT NULL,
+                "CreatedAtUtc" TEXT NOT NULL,
+                "UpdatedAtUtc" TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_Conversations_UserId" ON "Conversations" ("UserId");
+            CREATE TABLE IF NOT EXISTS "ConversationMessages" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_ConversationMessages" PRIMARY KEY,
+                "ConversationId" TEXT NOT NULL,
+                "UserId" TEXT NOT NULL,
+                "Role" INTEGER NOT NULL,
+                "Content" TEXT NOT NULL,
+                "RewrittenQuery" TEXT NULL,
+                "TimestampUtc" TEXT NOT NULL,
+                "ReferencedDocumentIdsJson" TEXT NOT NULL,
+                CONSTRAINT "FK_ConversationMessages_Conversations_ConversationId" FOREIGN KEY ("ConversationId") REFERENCES "Conversations" ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_ConversationMessages_ConversationId_TimestampUtc" ON "ConversationMessages" ("ConversationId", "TimestampUtc");
+            """,
+            cancellationToken);
+    }
+
+    private static async Task<HashSet<string>> GetTableColumnsAsync(
+        KnowledgeDbContext dbContext,
+        string tableName,
+        CancellationToken cancellationToken)
+    {
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var connection = dbContext.Database.GetDbConnection();
+        var shouldClose = connection.State != System.Data.ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync(cancellationToken);
+
+        try
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info('{tableName}');";
+            await using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                if (!reader.IsDBNull(1))
+                    columns.Add(reader.GetString(1));
+            }
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+
+        return columns;
+    }
+
+    private static async Task AddColumnIfMissingAsync(
+        KnowledgeDbContext dbContext,
+        HashSet<string> existingColumns,
+        string tableName,
+        string columnName,
+        string columnDefinition,
+        CancellationToken cancellationToken)
+    {
+        if (existingColumns.Contains(columnName))
+            return;
+
+        var sql = $"ALTER TABLE \"{tableName}\" ADD COLUMN \"{columnName}\" {columnDefinition};";
+        await dbContext.Database.ExecuteSqlRawAsync(sql, cancellationToken);
+        existingColumns.Add(columnName);
     }
 
     /// <summary>

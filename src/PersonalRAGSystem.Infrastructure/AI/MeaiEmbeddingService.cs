@@ -20,6 +20,15 @@ public sealed class MeaiEmbeddingService : IEmbeddingService
         _logger = logger;
     }
 
+    public EmbeddingModelDescriptor GetActiveModelDescriptor()
+    {
+        var metadata = _generator.GetService<EmbeddingGeneratorMetadata>();
+        var provider = string.IsNullOrWhiteSpace(metadata?.ProviderName) ? "LocalDeterministic" : metadata.ProviderName;
+        var model = string.IsNullOrWhiteSpace(metadata?.DefaultModelId) ? "deterministic-hash-v1" : metadata.DefaultModelId;
+        var dimensions = metadata?.DefaultModelDimensions;
+        return new EmbeddingModelDescriptor(provider, model, ModelVersion: null, Dimensions: dimensions);
+    }
+
     public async Task<float[]> GenerateEmbeddingAsync(string text, CancellationToken cancellationToken)
     {
         var result = await GenerateEmbeddingsAsync([text], cancellationToken);

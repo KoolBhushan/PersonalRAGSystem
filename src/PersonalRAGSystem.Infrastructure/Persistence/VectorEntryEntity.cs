@@ -12,4 +12,6 @@ public sealed class VectorEntryEntity
     public int? PageNumber { get; set; }
     public string Content { get; set; } = string.Empty;
     public byte[] EmbeddingBlob { get; set; } = [];
+    public string? EmbeddingConfigKey { get; set; }
+    public int EmbeddingDimensions { get; set; }
 }

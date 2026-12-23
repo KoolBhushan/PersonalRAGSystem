@@ -12,11 +12,16 @@ public sealed class DeleteDocumentUseCase
 {
     private readonly IDocumentRepository _documentRepository;
     private readonly IVectorStore _vectorStore;
+    private readonly IUnitOfWork? _unitOfWork;
 
-    public DeleteDocumentUseCase(IDocumentRepository documentRepository, IVectorStore vectorStore)
+    public DeleteDocumentUseCase(
+        IDocumentRepository documentRepository,
+        IVectorStore vectorStore,
+        IUnitOfWork? unitOfWork = null)
     {
         _documentRepository = documentRepository;
         _vectorStore = vectorStore;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task ExecuteAsync(DeleteDocumentCommand command, CancellationToken cancellationToken)
@@ -26,7 +31,15 @@ public sealed class DeleteDocumentUseCase
         if (command.DocumentId == Guid.Empty)
             throw new ArgumentException("DocumentId cannot be empty.", nameof(command));
 
-        await _vectorStore.DeleteByDocumentIdAsync(command.DocumentId, cancellationToken);
-        await _documentRepository.DeleteAsync(command.DocumentId, cancellationToken);
+        async Task DeleteCoreAsync(CancellationToken ct)
+        {
+            await _vectorStore.DeleteByDocumentIdAsync(command.DocumentId, ct);
+            await _documentRepository.DeleteAsync(command.DocumentId, ct);
+        }
+
+        if (_unitOfWork is not null)
+            await _unitOfWork.ExecuteInTransactionAsync(DeleteCoreAsync, cancellationToken);
+        else
+            await DeleteCoreAsync(cancellationToken);
     }
 }

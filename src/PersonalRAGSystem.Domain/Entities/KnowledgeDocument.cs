@@ -22,6 +22,12 @@ public sealed class KnowledgeDocument
     public string? FailureReason { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset? LastIndexedAtUtc { get; private set; }
+    public string? EmbeddingProvider { get; private set; }
+    public string? EmbeddingModel { get; private set; }
+    public string? EmbeddingModelVersion { get; private set; }
+    public int? EmbeddingDimensions { get; private set; }
+    public string? EmbeddingConfigKey { get; private set; }
+    public bool RequiresReindex { get; private set; }
 
     public IReadOnlyCollection<string> AllowedRoles => _allowedRoles.AsReadOnly();
     public IReadOnlyCollection<DocumentChunk> Chunks => _chunks.AsReadOnly();
@@ -88,7 +94,8 @@ public sealed class KnowledgeDocument
     public void ReplaceChunks(
         IEnumerable<DocumentChunk> newChunks,
         string contentHash,
-        DateTimeOffset indexedAtUtc)
+        DateTimeOffset indexedAtUtc,
+        EmbeddingMetadata? embeddingMetadata = null)
     {
         ArgumentNullException.ThrowIfNull(newChunks);
 
@@ -109,6 +116,53 @@ public sealed class KnowledgeDocument
         Status = DocumentStatus.Indexed;
         FailureReason = null;
         LastIndexedAtUtc = indexedAtUtc;
+        RequiresReindex = false;
+
+        if (embeddingMetadata is not null)
+        {
+            EmbeddingProvider = embeddingMetadata.Provider;
+            EmbeddingModel = embeddingMetadata.ModelName;
+            EmbeddingModelVersion = embeddingMetadata.ModelVersion;
+            EmbeddingDimensions = embeddingMetadata.Dimensions > 0 ? embeddingMetadata.Dimensions : null;
+            EmbeddingConfigKey = embeddingMetadata.ConfigKey;
+        }
+    }
+
+    public void MarkRequiresReindex()
+    {
+        RequiresReindex = true;
+    }
+
+    public bool HasEmbeddingMismatch(
+        string provider,
+        string modelName,
+        string? modelVersion = null,
+        int? dimensions = null)
+    {
+        if (Status != DocumentStatus.Indexed)
+            return false;
+
+        if (RequiresReindex)
+            return true;
+
+        if (string.IsNullOrWhiteSpace(EmbeddingProvider) || string.IsNullOrWhiteSpace(EmbeddingModel))
+            return true;
+
+        if (!string.Equals(EmbeddingProvider, provider, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (!string.Equals(EmbeddingModel, modelName, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (!string.IsNullOrWhiteSpace(modelVersion) &&
+            !string.IsNullOrWhiteSpace(EmbeddingModelVersion) &&
+            !string.Equals(EmbeddingModelVersion, modelVersion, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        if (dimensions is > 0 && EmbeddingDimensions is > 0 && EmbeddingDimensions != dimensions)
+            return true;
+
+        return false;
     }
 
     public void MarkFailed(string reason)

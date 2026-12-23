@@ -6,6 +6,7 @@ param(
     [string]$Model = "qwen3.5:4b",
     [string]$EmbeddingProvider = "LocalDeterministic",
     [string]$EmbeddingModel = "nomic-embed-text",
+    [double]$MinimumScore = 0.28,
     [string]$OutputMarkdown = "BENCHMARK.md"
 )
 
@@ -31,5 +32,6 @@ dotnet run --project (Join-Path $scriptDir "PersonalRAGSystem.Benchmark") --conf
     --model $Model `
     --embedding-provider $EmbeddingProvider `
     --embedding-model $EmbeddingModel `
+    --min-score $MinimumScore `
     --source-url $PdfUrl `
     --out $outPath

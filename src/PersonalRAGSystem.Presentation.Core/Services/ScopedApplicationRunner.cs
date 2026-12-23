@@ -48,6 +48,14 @@ public sealed class ScopedApplicationRunner : IApplicationRunner
             return await useCase.ExecuteAsync(command, cancellationToken);
         }, cancellationToken);
 
+    public Task<SyncEmbeddingsResult> SyncEmbeddingsWithActiveModelAsync(CancellationToken cancellationToken) =>
+        Task.Run(async () =>
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<SyncEmbeddingsWithActiveModelUseCase>();
+            return await useCase.ExecuteAsync(cancellationToken);
+        }, cancellationToken);
+
     public Task DeleteDocumentAsync(
         DeleteDocumentCommand command,
         CancellationToken cancellationToken) =>

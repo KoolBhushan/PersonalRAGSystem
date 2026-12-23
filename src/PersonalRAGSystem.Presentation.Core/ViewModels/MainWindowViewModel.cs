@@ -21,6 +21,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IRoleCatalogService _roleCatalogService;
     private readonly IAiHealthAndSettingsService _aiSettingsService;
     private readonly ILogger<MainWindowViewModel> _logger;
+    private Guid? _currentConversationId;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(UploadDocumentCommand))]
@@ -158,6 +159,7 @@ public partial class MainWindowViewModel : ObservableObject
         ChatHistory.Clear();
         SelectedCitations.Clear();
         SelectedChatTurn = null;
+        _currentConversationId = null;
         ErrorMessage = null;
         StatusMessage = "Conversation cleared.";
     }
@@ -184,7 +186,12 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             ErrorMessage = null;
+            var previous = _aiSettingsService.GetSettings();
             var embedProvider = UseOllamaEmbeddings ? "Ollama" : "LocalDeterministic";
+            var embeddingChanged =
+                !string.Equals(previous.EmbeddingProvider, embedProvider, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(previous.EmbeddingModel, OllamaEmbeddingModelText?.Trim(), StringComparison.OrdinalIgnoreCase);
+
             await _aiSettingsService.UpdateOllamaSettingsAsync(
                 OllamaEndpointText,
                 OllamaModelText,
@@ -194,7 +201,21 @@ public partial class MainWindowViewModel : ObservableObject
 
             IsSettingsOpen = false;
             await CheckSystemHealthAsync(cancellationToken);
-            StatusMessage = $"Saved Ollama settings ({OllamaModelText} @ {OllamaEndpointText}).";
+
+            if (embeddingChanged && IsSystemHealthy)
+            {
+                StatusMessage = "Embedding model changed. Re-indexing existing documents...";
+                var sync = await _runner.SyncEmbeddingsWithActiveModelAsync(cancellationToken);
+                StatusMessage = sync.MismatchedDocuments == 0
+                    ? $"Saved settings ({OllamaModelText} @ {OllamaEndpointText})."
+                    : $"Re-indexed {sync.ReindexedDocuments}/{sync.MismatchedDocuments} document(s) for {embedProvider} embeddings.";
+                if (sync.FailedDocuments.Count > 0)
+                    ErrorMessage = $"Some documents failed to re-index: {string.Join("; ", sync.FailedDocuments)}";
+            }
+            else
+            {
+                StatusMessage = $"Saved Ollama settings ({OllamaModelText} @ {OllamaEndpointText}).";
+            }
         }
         catch (ArgumentException ex)
         {
@@ -416,7 +437,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             var uiSync = SynchronizationContext.Current;
             var response = await _runner.AskQuestionStreamingAsync(
-                new AskQuestionCommand(question),
+                new AskQuestionCommand(question, ConversationId: _currentConversationId),
                 delta =>
                 {
                     if (uiSync is not null)
@@ -427,6 +448,8 @@ public partial class MainWindowViewModel : ObservableObject
                     return Task.CompletedTask;
                 },
                 cancellationToken);
+
+            _currentConversationId = response.ConversationId ?? _currentConversationId;
 
             assistantTurn.Text = response.Answer;
             assistantTurn.SetCitations(response.Citations);
